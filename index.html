@@ -348,7 +348,7 @@ function vehicle(o,x,y,z,turn,target){
   /* textures: one for each side so lettering reads the right way round on both */
   const sidePaint=(side)=>tex(256,64,g=>{const X=v=>(side<0?(x1-v):(v-x0))/L*256,Y=v=>64-v/H*64;o.paintSide(g,X,Y,side);
     o.wheels.forEach(wx=>{g.strokeStyle='#0a0812';g.lineWidth=2;g.beginPath();g.ellipse(X(wx),Y(o.wheelR),(arch+.06)/L*256,(arch+.06)/H*64,0,Math.PI,0);g.stroke();});});
-  const cabPaint=(side)=>tex(256,64,g=>{const X=v=>(side<0?(x1-v):(v-x0))/L*256;o.paintCab(g,X,side);});
+  const cabPaint=(side)=>tex(256,o.cabRes||64,g=>{const X=v=>(side<0?(x1-v):(v-x0))/L*256;o.paintCab(g,X,side);});
   const skin=map=>lit({map,emissive:0x24222a});
   const sides=[skin(sidePaint(-1)),skin(sidePaint(1))],cabs=[skin(cabPaint(-1)),skin(cabPaint(1))];
   const topM=skin(tex(128,64,g=>{box2(g,o.paint,0,0,128,64);shade(g,128,64,[[0,'#00000050'],[.3,'#ffffff30'],[.5,'#ffffff08'],[1,'#00000050']]);[3,60].forEach(y=>box2(g,'#00000060',0,y,128,1));
@@ -384,7 +384,7 @@ function vehicle(o,x,y,z,turn,target){
     [-1,1].forEach((sd,n)=>{const q=[[a[0],ba[0],sd*ba[1]],[b[0],bb[0],sd*bb[1]],[b[0],yb,sd*b[2]],[a[0],ya,sd*a[2]]];
       C[n].quad(q,q.map(p=>[U(p[0],sd),(p[1]-o.belt)/(H-o.belt)]),[0,.3,sd]);});
     const t=[[a[0],ya,-a[2]],[a[0],ya,a[2]],[b[0],yb,b[2]],[b[0],yb,-b[2]]],slope=(yb-ya)/(b[0]-a[0]);
-    const isGlass=Math.abs(slope)>.3;(isGlass?glass:roof).quad(t,[[0,0],[1,0],[1,1],[0,1]],[-slope,1,0]);
+    const isGlass=o.glass?o.glass.includes(i):Math.abs(slope)>.3;(isGlass?glass:roof).quad(t,[[0,0],[1,0],[1,1],[0,1]],[-slope,1,0]);
   }
   [[S[0],sides[0]],[S[1],sides[1]],[C[0],cabs[0]],[C[1],cabs[1]],[top,topM],[front,frontM],[rear,rearM],[under,underM],[glass,glassM],[roof,roofM]].forEach(m=>add(m[0].build(m[1],mid)));
   /* wheels */
@@ -424,25 +424,49 @@ function endArt(g,Y,isFront,plate,lampY){const gy=Y(lampY);
   if(isFront){box2(g,'#c9ccdc',17,gy-6,30,12);box2(g,'#100e18',18,gy-5,28,10);for(let i=0;i<4;i++)box2(g,'#8a90a8',19,gy-4+i*2.5,26,1);box2(g,'#dfe2ee',31,gy-5,2,10);
     lamp(3,12,'#fff4c8','#c8b878');lamp(49,12,'#fff4c8','#c8b878');}
   else{box2(g,'#00000050',14,gy-8,36,15);lamp(3,12,'#c81c1c','#6a0a0e');lamp(49,12,'#c81c1c','#6a0a0e');box2(g,'#ffb040',12,gy-4,3,8);box2(g,'#ffb040',49,gy-4,3,8);}
-  box2(g,'#17132c',22,gy+7,20,8);box2(g,'#e8e4d0',23,gy+8,18,6);text(g,plate,32,gy+11,5,'#17132c',16);
+  box2(g,'#17132c',18,gy+7,28,9);box2(g,isFront?'#f4f4f0':'#ffd21c',19,gy+8,26,7);box2(g,'#1c3f9a',19,gy+8,2,7);text(g,plate,33,gy+12,6,'#0c0a14',23);
   box2(g,'#12101a',4,gy+16,56,5);for(let x=8;x<56;x+=5)box2(g,'#3a3c4c',x,gy+17,3,3);}
 
-const SEDAN={sill:.36,wheelR:.45,wheels:[-1.78,1.62],belt:1.04,lampY:.8,tailY:.84,tailH:.2,mirrorX:-.98,
-  body:[[-2.75,.88,.9],[-2.6,.96,1.02],[-1.15,1.07,1.08],[1.55,1.07,1.08],[2.65,1.0,1.02],[2.8,.9,.93]],
-  cab:[[-1.2,1.06,.98],[-.45,1.74,.84],[.85,1.76,.84],[1.65,1.07,.96]]};
-const civilian=(paint,plate)=>Object.assign({},SEDAN,{paint,
-  paintSide(g,X,Y){sideBase(g,paint);doorLines(g,X,Y,[-1.1,.12,1.25],.42,1.05);[-.2,.92].forEach(v=>box2(g,'#d8dae8',X(v)-5,Y(.9),10,2));
-    box2(g,'#c9ccdc88',0,Y(.7),256,2);box2(g,'#00000055',X(2.05)-3,Y(.88),6,6);},
-  paintCab(g,X){box2(g,paint,0,0,256,64);panes(g,X,[[-1.02,-.44,.05,.05],[.2,.2,.78,1.42]]);},
-  paintEnd(g,Y,isFront){endArt(g,Y,isFront,plate,.8);}});
-const cruiserSpec=lights=>Object.assign({},SEDAN,{paint:'#1c2c58',roof:'#e4e6f0',
-  paintSide(g,X,Y){sideBase(g,'#1c2c58');const a=Math.min(X(-1.1),X(1.25)),b=Math.max(X(-1.1),X(1.25));box2(g,'#e4e6f0',a,Y(1.07),b-a,Y(.42)-Y(1.07));
-    doorLines(g,X,Y,[-1.1,.12,1.25],.42,1.05);text(g,'POLICE',(X(-1.1)+X(1.25))/2,Y(.66),13,'#16285c',b-a-8);
-    g.fillStyle='#e8b830';g.beginPath();g.arc(X(-.7),Y(.93),4,0,7);g.fill();text(g,'13',X(1.9),Y(.86),10,'#e4e6f0',20);},
-  paintCab(g,X){box2(g,'#e4e6f0',0,0,256,64);panes(g,X,[[-1.02,-.44,.05,.05],[.2,.2,.78,1.42]]);},
-  paintEnd(g,Y,isFront){endArt(g,Y,isFront,'PD-13',.8);},
-  extra(bx){bx(.4,.09,1.35,underM,.1,1.82,0);bx(.14,.12,.4,chromeV,.1,1.9,0);
-    [-1,1].forEach(sd=>{bx(.09,.14,1.5,chromeV,-2.9,.66,sd*.3);});bx(.07,.5,1.3,underM,-2.9,.62,0);bx(.03,.8,.03,underM,2.2,1.45,.7);}});
+/* modern hatchback, the shape you see on every Birmingham street */
+const HATCH={sill:.38,wheelR:.46,wheels:[-1.6,1.55],belt:1.1,lampY:.86,tailY:.96,tailH:.34,mirrorX:-1.05,bumper:underM,
+  body:[[-2.52,.84,.9],[-2.36,.98,1.03],[-1.3,1.13,1.1],[2.25,1.16,1.1],[2.5,1.06,1.01]],
+  cab:[[-1.32,1.12,1.0],[-.4,1.82,.86],[1.55,1.84,.87],[2.38,1.15,.98]]};
+const hatchPanes=[[-1.14,-.4,.32,.32],[.46,.46,1.3,1.36],[1.5,1.5,1.62,2.1]];
+const civilian=(paint,plate)=>Object.assign({},HATCH,{paint,
+  paintSide(g,X,Y){sideBase(g,paint);doorLines(g,X,Y,[-1.12,.39,1.5],.44,1.1);[0,1.1].forEach(v=>box2(g,'#12101a',X(v)-5,Y(.94),10,2));
+    box2(g,'#ffffff30',0,Y(.72),256,1);box2(g,'#00000055',X(1.95)-3,Y(.96),6,6);},
+  paintCab(g,X){box2(g,paint,0,0,256,64);panes(g,X,hatchPanes);},
+  paintEnd(g,Y,isFront){endArt(g,Y,isFront,plate,.86);}});
+/* West Midlands style police car: silver, with the blue and yellow chequers */
+function battenburg(g,a,b,y,h){const l=Math.min(a,b),w=Math.abs(b-a),n=Math.max(2,Math.round(w/(h/2*1.5)));
+  for(let i=0;i<n;i++)for(let j=0;j<2;j++)box2(g,(i+j)%2?'#1c47b8':'#e6f21c',l+Math.floor(i*w/n),y+j*h/2,Math.ceil(w/n),Math.ceil(h/2));}
+function chevrons(g,x,y,w,h){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();box2(g,'#e6f21c',x,y,w,h);g.fillStyle='#d8261c';
+  for(let k=-h;k<w+h;k+=12){g.beginPath();g.moveTo(x+k,y+h);g.lineTo(x+k+6,y+h);g.lineTo(x+k+6+h,y);g.lineTo(x+k+h,y);g.fill();}g.restore();}
+const cruiserSpec=()=>Object.assign({},HATCH,{paint:'#c9ced8',
+  paintSide(g,X,Y){sideBase(g,'#c9ced8');battenburg(g,X(-2.4),X(2.45),Y(.92),Y(.5)-Y(.92));doorLines(g,X,Y,[-1.12,.39,1.5],.44,1.1);
+    const mid=(X(-1.12)+X(1.5))/2;box2(g,'#eef0f6',mid-30,Y(1.1),60,Y(.93)-Y(1.1));text(g,'POLICE',mid,Y(1.015),11,'#14328c',58);},
+  paintCab(g,X){box2(g,'#c9ced8',0,0,256,64);battenburg(g,X(-.45),X(1.7),0,8);panes(g,X,hatchPanes);},
+  paintTop(g){text(g,'WM 13',48,16,7,'#14328c',26);},
+  paintEnd(g,Y,isFront){if(!isFront)chevrons(g,0,Y(1.14),64,Y(.4)-Y(1.14));endArt(g,Y,isFront,'BX26 PLC',.86);if(isFront){box2(g,'#e6f21c',4,Y(1.0)-5,56,5);text(g,'POLICE',32,Y(1.0)-2,5,'#14328c',30);}},
+  extra(bx){bx(.42,.09,1.4,underM,.5,1.9,0);bx(.03,.7,.03,underM,1.9,2.15,.5);}});
+/* black cab */
+const TAXI={paint:'#14141c',sill:.4,wheelR:.48,wheels:[-1.85,1.7],belt:1.2,lampY:.94,tailY:1.0,tailH:.34,mirrorX:-1.2,
+  body:[[-2.7,.92,.86],[-2.52,1.08,1.02],[-1.4,1.22,1.1],[2.35,1.22,1.1],[2.65,1.1,1.0]],
+  cab:[[-1.4,1.21,1.02],[-.78,2.24,.92],[1.85,2.28,.92],[2.45,1.21,1.0]],
+  paintSide(g,X,Y){sideBase(g,'#14141c');doorLines(g,X,Y,[-1.22,.2,1.35],.46,1.2);[-.1,1.05].forEach(v=>box2(g,'#c9ccdc',X(v)-5,Y(1.02),10,2));box2(g,'#c9ccdc88',0,Y(.74),256,2);
+    const a=Math.min(X(.28),X(1.28));box2(g,'#f2f2ee',a,Y(.98),Math.abs(X(1.28)-X(.28)),11);text(g,'BRUM CABS',(X(.28)+X(1.28))/2,Y(.98)+6,7,'#14141c',44);},
+  paintCab(g,X){box2(g,'#14141c',0,0,256,64);panes(g,X,[[-1.2,-.76,.12,.12],[.28,.28,1.28,1.28],[1.45,1.45,1.8,2.16]]);},
+  paintEnd(g,Y,isFront){endArt(g,Y,isFront,'BV26 CAB',.94);},
+  extra(bx,piece){bx(.28,.26,.72,glow({map:tex(32,12,g=>{box2(g,'#ffb21c',0,0,32,12);text(g,'TAXI',16,7,9,'#14141c',30);})}),-.4,2.4,0);}};
+/* white van */
+const VAN={paint:'#d8dae2',sill:.46,wheelR:.52,wheels:[-2.15,2.1],belt:1.55,lampY:1.1,tailY:1.35,tailH:.6,mirrorX:-1.85,bumper:underM,glass:[1],
+  body:[[-3.1,1.18,1.04],[-2.92,1.36,1.14],[-2.0,1.56,1.18],[3.05,1.56,1.18],[3.12,1.5,1.15]],
+  cab:[[-2.02,1.55,1.1],[-1.25,2.86,1.02],[-.9,2.98,1.0],[2.98,2.98,1.02],[3.1,1.55,1.12]],
+  paintSide(g,X,Y){sideBase(g,'#d8dae2');doorLines(g,X,Y,[-1.85,-.75,1.0],.55,1.56);box2(g,'#12101a',X(-.95)-5,Y(1.3),10,2);box2(g,'#12101a',X(-.5)-5,Y(1.3),10,2);
+    for(let i=0;i<60;i++)box2(g,'#6a5a4a55',Math.floor(Math.random()*256),Y(.8)+Math.floor(Math.random()*12),3,2);},
+  paintCab(g,X){box2(g,'#d8dae2',0,0,256,64);panes(g,X,[[-1.85,-1.28,-.8,-.8]]);const a=Math.min(X(-.55),X(2.85)),w=Math.abs(X(2.85)-X(-.55)),m=a+w/2;
+    box2(g,'#14532d',a,22,w,3);text(g,'B12 PLUMBING',m,36,13,'#14328c',w-4);text(g,'& HEATING',m,50,10,'#c8231d',w-4);doorLines(g,X,()=>0,[],0,0);box2(g,'#0000004d',X(1.0),4,1,60);},
+  paintEnd(g,Y,isFront){endArt(g,Y,isFront,'BX25 VAN',1.1);if(!isFront){box2(g,'#0006',31,0,1,Y(.7));box2(g,'#12101a',25,Y(1.45),4,2);box2(g,'#12101a',35,Y(1.45),4,2);}}};
 
 /* ---------- AREA 1: Comet Fuel gas station ---------- */
 {
@@ -501,18 +525,8 @@ box(.22,5.4,.22,chromeF,41.9,2.7,5.6);
 const price=g=>{box2(g,'#17335f',0,0,64,96);box2(g,'#f4f4fa',3,3,58,30);comet(g,38,14,7);text(g,'COMET',32,27,10,'#17335f',54);
   [['91','1.89'],['95','2.05'],['DSL','1.97']].forEach((r,i)=>{box2(g,'#0c0c14',3,37+i*19,58,17);text(g,r[0],15,46+i*19,10,'#fff',20);text(g,r[1],43,46+i*19,13,'#ff5a3a',32);});};
 box(1.7,2.55,.2,black,41.9,5.9,5.6);decal(1.6,2.4,64,96,41.9,5.9,5.71,price);
-/* pickup truck at the second pump */
-vehicle({paint:'#2f7a5a',sill:.5,wheelR:.55,wheels:[-2.02,1.9],belt:1.34,lampY:1.04,tailY:1.05,tailH:.36,mirrorX:-1.08,
-  body:[[-3.1,1.2,1.02],[-2.95,1.32,1.12],[-1.3,1.38,1.15],[.9,1.36,1.15],[.95,.92,1.15],[2.95,.92,1.15],[3.05,.9,1.1]],
-  cab:[[-1.32,1.36,1.06],[-.82,2.18,.94],[.7,2.2,.94],[.9,1.36,1.04]],
-  paintSide(g,X,Y){sideBase(g,'#2f7a5a');box2(g,'#d8d0b0',0,Y(.98),256,3);doorLines(g,X,Y,[-1.24,.8],.56,1.36);box2(g,'#d8dae8',X(.45)-5,Y(1.18),10,2);
-    for(let i=0;i<46;i++)box2(g,i%3?'#7a4426':'#5a301c',Math.floor(rnd()*256),Y(.75)+Math.floor(rnd()*(Y(.5)-Y(.75))),2,2);},
-  paintCab(g,X){box2(g,'#2f7a5a',0,0,256,64);panes(g,X,[[-1.16,-.76,.55,.72]]);},
-  paintTop(g){box2(g,'#16251f',44,3,19,26);for(let y=5;y<28;y+=4)box2(g,'#0a120f',45,y,17,1);},
-  paintEnd(g,Y,isFront){endArt(g,Y,isFront,'FRM 208',1.04);if(!isFront){box2(g,'#0005',3,Y(1.3),58,2);box2(g,'#d8d0b0',22,Y(1.18)-2,20,4);}},
-  extra(bx){const side=lit({color:0x2f7a5a,emissive:0x07150f});[-1.04,1.04].forEach(z=>{bx(2.05,.42,.1,side,1.98,1.13,z);bx(2.1,.06,.16,chromeV,1.98,1.36,z);});
-    bx(.1,.42,2.18,side,3.0,1.13,0);bx(.14,.06,2.2,chromeV,3.0,1.36,0);bx(.7,.5,.7,lit({map:wood}),1.5,1.18,-.45);bx(.55,.4,.55,lit({map:wood}),2.3,1.13,.4);}
-},52.3,0,5.1,0);
+/* white van filling up at the second pump */
+vehicle(VAN,52.3,0,5.1,0);
 
 /* trees behind and across the road */
 [[49,-7,9],[55,-8,11],[67,-5,8],[48,32,10],[57,33,12],[66,32,9]].forEach(t=>{for(let k=0;k<2;k++)plane(t[2]/2,t[2],treeMat,t[0],t[2]/2,t[1]).rotation.y=k*Math.PI/2;});
@@ -640,7 +654,9 @@ plane(25.6,3.2,glow({map:doors,color:0xbbbbbb}),-17,1.65,31.96).rotation.y=Math.
 'MOTEL'.split('').forEach((c,i)=>{const m=plane(1.2,1.5,glow({map:tex(24,30,g=>{box2(g,'#17102e',0,0,24,30);text(g,c,12,16,24,'#ff3b3b',22);})}),-13-i*2,5,31.9);m.rotation.y=Math.PI;});
 [-40,-30,-22,34,42].forEach(x=>{for(let k=0;k<2;k++)plane(5,10,treeMat,x,5,32+rnd()*4).rotation.y=k*Math.PI/2;});
 /* parked car */
-vehicle(civilian('#5a2f8f','NTE 052'),-19,-.2,13,Math.PI);
+vehicle(civilian('#5a2f8f','BX26 NTE'),-19,-.2,13,Math.PI);
+vehicle(civilian('#a8262c','BV24 OWL'),-30,-.2,22.6,0);
+vehicle(TAXI,3,-.2,22.6,0);
 
 /* ---------- AREA 4: 13th Precinct police station, across the road ---------- */
 {
@@ -691,11 +707,11 @@ const gorePool=glow({color:0x6e0508,transparent:true,opacity:.75,depthWrite:fals
 /* two cruisers at the kerb, one abandoned with its lights still going */
 const beacons=[];
 function cruiser(x,z,turn,lights){
-  vehicle(cruiserSpec(lights),x,-.2,z,turn);
-  [[-.38,0xff2a2a],[.38,0x2a6aff]].forEach((l,i)=>{
-    const c=Math.cos(turn),sn=Math.sin(turn),px=x+.1*c+l[0]*sn,pz=z-.1*sn+l[0]*c;
-    const lamp=box(.34,.17,.5,glow({color:l[1]}),px,1.72,pz);lamp.rotation.y=turn;lamp.userData.moving=true;
-    if(lights){const hz=mesh(new THREE.SphereGeometry(.95,8,6),glow({color:l[1],transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}),px,1.75,pz);beacons.push({lamp,hz,i,col:l[1]});}});
+  vehicle(cruiserSpec(),x,-.2,z,turn);
+  [[-.42,0x2a6aff],[.42,0x2a6aff]].forEach((l,i)=>{
+    const c=Math.cos(turn),sn=Math.sin(turn),px=x+.5*c+l[0]*sn,pz=z-.5*sn+l[0]*c;
+    const lamp=box(.34,.17,.5,glow({color:l[1]}),px,1.8,pz);lamp.rotation.y=turn;lamp.userData.moving=true;
+    if(lights){const hz=mesh(new THREE.SphereGeometry(.95,8,6),glow({color:l[1],transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}),px,1.83,pz);beacons.push({lamp,hz,i,col:l[1]});}});
 }
 cruiser(12.4,23.1,.12,true);cruiser(24.2,22.7,-.32,false);
 window.policeAnim=t=>beacons.forEach(b=>{const on=Math.floor(t*5+b.i*2.5)%5<2;b.lamp.material.color.setHex(on?b.col:0x241830);b.hz.visible=on;});
@@ -1560,7 +1576,7 @@ function holdWeapon(){
   reach(m>0?armR:armL,fore,new THREE.Vector3(.8*m,-1,0));
 }
 /* solid things: x, z, radius */
-const solids=[[8,5.2,.6],[-12.2,5.6,.4],[-8.2,6.5,.15],[-3.8,6.5,.15],[-8.2,25.5,.15],[-3.8,25.5,.15],[-24.4,.1,.4],[-23.5,.2,.4],[14.6,-.15,.4],[-8.4,-.1,.4],[23.2,.5,.4],[10.6,23.3,1.1],[12.4,23.1,1.1],[14.2,22.9,1.1],[22.5,22.2,1.1],[24.2,22.7,1.1],[25.9,23.3,1.1],[14.2,27.9,.8],[16.4,27.6,.8],[21.6,27.7,.8],[27,29.6,.2],[11.6,31.2,.4],[12.8,31.2,.4],[22.6,31.3,.35],[25.1,31.6,.4],[14.3,31.6,.3],[15.7,31.6,.3],[16.3,31.2,.2],[19.7,31.2,.2],[10.6,28,.15],[14,28,.15],[22.5,28,.15],[26.8,28,.15],[6,-1,.7],[7.5,-.95,.7],[9,-1,.7],[-2.7,3.4,.65],[3.2,2,.45],[3.9,.6,.25],[7.4,-9,.8],[8.6,-9,.8],[-18.6,-9,.8],[-17.4,-9,.8],[-30,-5.9,.5],[1.8,-9.3,.6],[18,-9.2,.7],[25,-9.3,.45],[-20.7,13,1.1],[-19,13,1.1],[-17.3,13,1.1],
+const solids=[[-31.5,22.6,1.1],[-30,22.6,1.1],[-28.5,22.6,1.1],[1.2,22.6,1.1],[3,22.6,1.1],[4.8,22.6,1.1],[8,5.2,.6],[-12.2,5.6,.4],[-8.2,6.5,.15],[-3.8,6.5,.15],[-8.2,25.5,.15],[-3.8,25.5,.15],[-24.4,.1,.4],[-23.5,.2,.4],[14.6,-.15,.4],[-8.4,-.1,.4],[23.2,.5,.4],[10.6,23.3,1.1],[12.4,23.1,1.1],[14.2,22.9,1.1],[22.5,22.2,1.1],[24.2,22.7,1.1],[25.9,23.3,1.1],[14.2,27.9,.8],[16.4,27.6,.8],[21.6,27.7,.8],[27,29.6,.2],[11.6,31.2,.4],[12.8,31.2,.4],[22.6,31.3,.35],[25.1,31.6,.4],[14.3,31.6,.3],[15.7,31.6,.3],[16.3,31.2,.2],[19.7,31.2,.2],[10.6,28,.15],[14,28,.15],[22.5,28,.15],[26.8,28,.15],[6,-1,.7],[7.5,-.95,.7],[9,-1,.7],[-2.7,3.4,.65],[3.2,2,.45],[3.9,.6,.25],[7.4,-9,.8],[8.6,-9,.8],[-18.6,-9,.8],[-17.4,-9,.8],[-30,-5.9,.5],[1.8,-9.3,.6],[18,-9.2,.7],[25,-9.3,.45],[-20.7,13,1.1],[-19,13,1.1],[-17.3,13,1.1],
   ...[-34,-23,-10,11,26,36].map(x=>[x,6.4,.15]),[-21,-.2,.5],[-20,-.2,.5],[-25.6,-.2,.5],[14.8,-.2,.45],[23.2,-.2,.45],[-1.9,-.2,.7],[47.5,3.2,.25],[54.5,3.2,.25],[48.5,3.2,.5],[49.5,3.2,.5],[52.5,3.2,.5],[53.5,3.2,.5],[50.2,5.1,1],[51.6,5.1,1],[53,5.1,1],[54.4,5.1,1],[42.4,-.2,.5],[46.7,-.35,.3],[47.3,-.55,.3],[58.6,-.4,.7],[56.6,5.4,.3],[41.9,5.6,.15],[54.9,4.1,.3],[-56,-12,2.15],[-62,-10,.9],[-60.2,-10,.6],[-50,-3,.5],[-61.5,-6.6,1.2],[-47,-6.8,.4],[-52.5,-9.5,.2],[-48.5,-9.5,.2],[-59.5,-7.4,.8],[-52.5,-4,.8],[-60,-12.5,.8],[-54,-3.8,.15],[-58,-9.4,.15],[-46,-11,.15],[-67,-8,.15],[-53.8,-1,.28],[-59.5,-1,.9],[-52.4,-1,.9],[-57.6,.5,.25],[-54.4,.5,.25],[29,.9,.1],[33,.9,.1],[29,2.3,.1],[33,2.3,.1],[30,1.2,.35],[31,1.2,.35],[32,1.2,.35]];
 let prev=0,gait=0,run=0,lock=false,heldYaw=null;
 function walk(t){
@@ -1761,25 +1777,29 @@ const callBox=thing(34,1.3,2,scene,g=>{box(.14,1.3,.14,lit({color:0x6a6f8c}),0,-
 solids.push([34,2,.25]);
 /* the bus itself */
 const bus=new THREE.Group();scene.add(bus);
-vehicle({paint:'#e2d8c0',sill:.55,wheelR:.62,wheels:[-3.2,3.3],belt:1.62,lampY:1.0,tailY:1.2,tailH:.45,mirrorX:-5.55,bumper:underM,
-  body:[[-5.8,1.62,1.3],[-5.55,1.64,1.42],[5.6,1.64,1.42],[5.8,1.62,1.34]],
-  cab:[[-5.8,1.62,1.3],[-5.5,3.4,1.22],[-5.0,3.62,1.18],[5.2,3.62,1.18],[5.65,3.4,1.2],[5.8,1.62,1.3]],
-  paintSide(g,X,Y,side){sideBase(g,'#e2d8c0');box2(g,'#1d4f8f',0,Y(1.4),256,Y(1.0)-Y(1.4));box2(g,'#c23a2e',0,Y(1.0),256,3);
-    text(g,'52  NITE LINE  DOWNTOWN',X(.6),Y(1.2),9,'#fff',120);doorLines(g,X,Y,[-2.2,0,2.2],.6,1.0);
-    if(side<0){const a=Math.min(X(-4.85),X(-3.95));box2(g,'#17132c',a-1,Y(1.64),22,Y(.55)-Y(1.64));box2(g,'#ffefb8',a+1,Y(1.62),8,Y(.6)-Y(1.62));box2(g,'#ffefb8',a+11,Y(1.62),8,Y(.6)-Y(1.62));}},
-  paintCab(g,X,side){box2(g,'#e2d8c0',0,0,256,64);box2(g,'#17132c',0,15,256,40);
-    const seats=[];for(let v=side<0?-3.7:-4.9;v<4.8;v+=1.22)seats.push([v,v+.06,v+1.04,v+1.1]);
-    seats.forEach(p=>{const a=Math.min(X(p[0]),X(p[3])),w=Math.abs(X(p[3])-X(p[0]));box2(g,'#ffe6a0',a+1,18,w-2,33);box2(g,'#c99a52',a+1,41,w-2,10);box2(g,'#5a4430',a+4,35,5,16);});
-    if(side<0){const a=Math.min(X(-4.85),X(-3.95));box2(g,'#17132c',a-1,12,22,52);box2(g,'#fff4c8',a+1,15,8,49);box2(g,'#fff4c8',a+11,15,8,49);}},
-  paintEnd(g,Y,isFront){endArt(g,Y,isFront,'BUS 52',1.0);box2(g,'#1d4f8f',0,Y(1.5),64,5);},
-  extra(bx){bx(.08,.42,1.7,underM,-5.63,3.3,0);label(1.6,.38,'52 DOWNTOWN','#111','#ffb830',bus,-5.7,3.3-1,0).rotation.y=-Math.PI/2;
-    bx(2.4,.2,1.4,chromeV,1.5,3.72,0);}
+vehicle({paint:'#8e1236',roof:'#7a0f2e',sill:.52,wheelR:.62,wheels:[-3.3,3.4],belt:1.62,lampY:1.0,tailY:1.2,tailH:.45,mirrorX:-5.62,bumper:underM,cabRes:128,glass:[1],
+  body:[[-5.8,1.62,1.32],[-5.55,1.64,1.45],[5.6,1.64,1.45],[5.8,1.62,1.36]],
+  cab:[[-5.8,1.62,1.32],[-5.66,4.75,1.3],[-5.2,5.1,1.2],[5.3,5.1,1.2],[5.7,4.8,1.28],[5.8,1.62,1.34]],
+  /* the door is on the vehicle's left, which is the +z side before it is turned round */
+  paintSide(g,X,Y,side){sideBase(g,'#8e1236');box2(g,'#d8a632',0,Y(.92),256,3);text(g,'NITE LINE  \u2022  WEST MIDLANDS',X(.7),Y(1.25),9,'#ffdc7a',130);doorLines(g,X,Y,[-2.2,0,2.2],.6,1.6);
+    if(side>0){const a=Math.min(X(-4.85),X(-3.95));box2(g,'#17132c',a-1,0,22,Y(.55));box2(g,'#ffefb8',a+1,1,8,Y(.6)-1);box2(g,'#ffefb8',a+11,1,8,Y(.6)-1);}},
+  paintCab(g,X,side){box2(g,'#8e1236',0,0,256,128);box2(g,'#6e0c28',0,0,256,8);
+    const row=(y,h,from,to)=>{box2(g,'#17132c',Math.min(X(from),X(to))-1,y-2,Math.abs(X(to)-X(from))+2,h+4);for(let v=from;v<to-.6;v+=1.22){const a=Math.min(X(v+.06),X(v+1.12)),w=Math.abs(X(v+1.12)-X(v+.06))-1;
+      box2(g,'#ffe6a0',a,y,w,h);box2(g,'#c99a52',a,y+h-9,w,9);box2(g,'#5a4430',a+4,y+h-15,5,15);box2(g,'#ffffff66',a+w-6,y+2,2,h-12);}};
+    row(14,34,-5.4,5.5);row(80,40,side>0?-3.7:-4.9,5.1);
+    box2(g,'#d8a632',0,58,256,3);box2(g,'#d8a632',0,70,256,2);text(g,'52   NITE LINE',X(.6),65,10,'#ffdc7a',140);
+    if(side>0){const a=Math.min(X(-4.85),X(-3.95));box2(g,'#17132c',a-1,76,22,52);box2(g,'#fff4c8',a+1,79,8,49);box2(g,'#fff4c8',a+11,79,8,49);}},
+  paintEnd(g,Y,isFront){endArt(g,Y,isFront,'BV25 NTL',1.0);box2(g,'#d8a632',0,Y(1.5),64,3);},
+  extra(bx){const band=lit({color:0x8e1236,emissive:0x24040c});bx(.14,.62,2.7,band,-5.72,3.05,0);
+    label(1.9,.42,'52 CITY CENTRE','#0c0a08','#ffb21c',bus,-5.81,3.05-1,0).rotation.y=-Math.PI/2;bx(.14,.1,2.76,chromeV,-5.8,1.66,0);
+    bx(2.6,.16,1.5,chromeV,2.2,5.18,0);}
 },0,0,0,0,bus);
 /* the builder works around a height of 1, so lift the pieces back */
 bus.children.forEach(m=>m.position.y+=1);
+bus.rotation.y=Math.PI;   /* heading east along the near lane, the British way */
 const busGhost=bus.clone();mirror.add(busGhost);
 /* the bus stops with its front door level with the stop, at x 31 */
-const BUS_X=35.4,busSolids=[-4.5,-3,-1.5,0,1.5,3,4.5].map(x=>[BUS_X+x,9.4,1.35]);
+const BUS_X=26.6,busSolids=[-4.5,-3,-1.5,0,1.5,3,4.5].map(x=>[BUS_X+x,9.4,1.35]);
 function parkBus(on){busSolids.forEach(o=>{const i=solids.indexOf(o);if(on&&i<0)solids.push(o);if(!on&&i>=0)solids.splice(i,1);});}
 function placeBus(x){bus.position.set(x,-.2,9.4);bus.visible=busGhost.visible=x!==null;if(x!==null)busGhost.position.copy(bus.position);}
 placeBus(null);
@@ -1823,7 +1843,7 @@ function quest(dt,t){
     if(countdown<=0)countdown=0;
   }
   if(busT>=0&&!indoors){
-    busT+=dt;const k=Math.max(0,1-busT/6);placeBus(BUS_X+k*k*55);
+    busT+=dt;const k=Math.max(0,1-busT/6);placeBus(BUS_X-k*k*55);
     if(k===0){
       if(!solids.includes(busSolids[0])){parkBus(true);beep(300,.2,.2);say('Bus 52 is here. Get to the door!');}
       if(Math.abs(p.x-31)<1.7&&p.z>6.4&&p.z<8.4)escape();
