@@ -11,10 +11,24 @@ canvas#v{display:block;width:100%;height:100%;image-rendering:pixelated;touch-ac
 #joy{position:fixed;left:22px;bottom:34px;width:120px;height:120px;border-radius:50%;border:3px solid #fff7;background:#0006;touch-action:none}
 #knob{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#2dffb0cc;pointer-events:none}
 #msg{position:fixed;left:0;right:0;top:56px;text-align:center;color:#bfffd6;font-size:13px;text-shadow:2px 2px 0 #000;pointer-events:none;padding:0 10px}
+#pauseBtn{position:fixed;right:10px;top:8px;width:42px;height:42px;border:3px solid #fff8;border-radius:8px;background:#0007;color:#fff;font:bold 15px monospace;padding:0;touch-action:none;z-index:5}
+.screen{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:16px;box-sizing:border-box;overflow:auto}
+.screen.show{display:flex}
+#title{background:linear-gradient(#02021ccc,#02021c33 40%,#02021cdd)}
+#pause{background:#05031ee6}
+#logo{width:min(92vw,420px,80vh);image-rendering:pixelated}
+.m{min-width:230px;padding:13px 16px;border:3px solid #fff8;background:#0b0820e8;color:#fff;font:bold 16px monospace;letter-spacing:1px}
+.m:active,.m:focus-visible{border-color:#ffd23a;color:#ffd23a;outline:none}
+.small{font-size:12px;color:#9fa6e0}
+#fps{position:fixed;left:12px;bottom:6px;color:#7dffb8;font:bold 12px monospace;pointer-events:none;display:none;z-index:11}
+body.menu #hud,body.menu #msg,body.menu #joy,body.menu #fire,body.menu #side,body.menu #reload,body.menu #weap,body.menu #slots,body.menu #cross,body.menu #ammo,body.menu #bar,body.menu #pauseBtn,body.menu #hurt{visibility:hidden}
 </style>
 </head>
 <body>
 <canvas id="v"></canvas>
+<button id="pauseBtn" aria-label="Pause">II</button><div id="fps"></div>
+<div class="screen" id="title"><canvas id="logo" width="160" height="92" aria-label="Dead of Nite"></canvas><button class="m" id="start">START</button><button class="m" id="titleSet">SETTINGS</button><div class="small">Best with sound on</div></div>
+<div class="screen" id="pause"><div style="font:bold 28px monospace" id="pauseHead">PAUSED</div><button class="m" id="resume">RESUME</button><button class="m" id="optSound"></button><button class="m" id="optLook"></button><button class="m" id="optFps"></button><button class="m" id="quit">TITLE SCREEN</button></div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s"></div>
 <style>
 .b{position:fixed;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font:bold 13px monospace;display:none;align-items:center;justify-content:center;touch-action:none;padding:0}
@@ -30,10 +44,10 @@ canvas#v{display:block;width:100%;height:100%;image-rendering:pixelated;touch-ac
 #cross{position:fixed;left:50%;top:50%;width:0;height:0;display:none;pointer-events:none}
 #cross i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
 #hit{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#ff5a4a;font:bold 30px monospace;opacity:0;pointer-events:none}
-#ammo{position:fixed;right:12px;top:12px;color:#ffe9b0;font:bold 14px monospace;text-align:right;text-shadow:2px 2px 0 #000;pointer-events:none;white-space:pre}
+#ammo{position:fixed;right:62px;top:12px;color:#ffe9b0;font:bold 14px monospace;text-align:right;text-shadow:2px 2px 0 #000;pointer-events:none;white-space:pre}
 </style>
 <div id="hurt" style="position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 40px #c8101a"></div>
-<div style="position:fixed;left:12px;top:34px;width:120px;height:9px;border:2px solid #fff9;background:#0008;pointer-events:none"><div id="hp" style="height:100%;width:100%;background:#4ade80"></div></div>
+<div id="bar" style="position:fixed;left:12px;top:34px;width:120px;height:9px;border:2px solid #fff9;background:#0008;pointer-events:none"><div id="hp" style="height:100%;width:100%;background:#4ade80"></div></div>
 <div id="dead" style="position:fixed;inset:0;display:none;z-index:9;background:#1a0004dd;color:#ff4a4a;font:bold 34px monospace;align-items:center;justify-content:center;flex-direction:column;text-align:center">YOU DIED<span style="color:#fff;font-size:14px;margin-top:18px">Tap to try again</span></div>
 <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hit">✕</div><div id="ammo"></div>
 <button class="b" id="fire">FIRE</button><div id="slots"></div><button id="weap" aria-label="Weapon: tap to draw or put away, hold to choose"><canvas width="64" height="24"></canvas><span></span></button><button class="b" id="side">⇆<br>SIDE</button><button class="b" id="reload">RELOAD</button>
@@ -1191,9 +1205,9 @@ function combat(t,dt){
 
 /* aiming: drag the screen or drag while holding FIRE */
 function aimBy(dx,dy){
-  const slow=armed()&&assistTarget(.07)?.6:1,sens=.0062*slow;
+  const slow=armed()&&assistTarget(.07)?.6:1,sens=.0062*slow*lookScale;
   yaw-=dx*sens;
-  pitch=armed()?Math.max(-.6,Math.min(.7,pitch-dy*sens*.8)):Math.max(-.25,Math.min(.5,pitch+dy*.003));
+  pitch=armed()?Math.max(-.6,Math.min(.7,pitch-dy*sens*.8)):Math.max(-.25,Math.min(.5,pitch+dy*.003*lookScale));
 }
 let fireTouch=null;
 const fireBtn=el('fire');
@@ -1362,9 +1376,59 @@ function resize(){
 }
 addEventListener('resize',resize);resize();
 
-let lastMs=0;
+/* ---------- title screen, pause and settings ---------- */
+let mode='title',lookScale=1;
+const opts={sound:0,look:1,fps:0};
+const SOUND=[['FULL',1],['LOW',.4],['OFF',0]],LOOK=[['SLOW',.65],['NORMAL',1],['FAST',1.45]];
+try{Object.assign(opts,JSON.parse(localStorage.getItem('deadofnite-opts')||'{}'));}catch(e){}
+function applyOpts(){
+  volume=SOUND[opts.sound][1];if(master)master.gain.value=volume;
+  lookScale=LOOK[opts.look][1];el('fps').style.display=opts.fps?'block':'none';
+  el('optSound').textContent='SOUND: '+SOUND[opts.sound][0];el('optLook').textContent='LOOK SPEED: '+LOOK[opts.look][0];el('optFps').textContent='FPS COUNTER: '+(opts.fps?'ON':'OFF');
+  try{localStorage.setItem('deadofnite-opts',JSON.stringify(opts));}catch(e){}
+}
+el('optSound').onclick=()=>{opts.sound=(opts.sound+1)%3;applyOpts();};
+el('optLook').onclick=()=>{opts.look=(opts.look+1)%3;applyOpts();};
+el('optFps').onclick=()=>{opts.fps=opts.fps?0:1;applyOpts();};
+function letGo(){closeWheel();firing=false;fireTouch=null;look=null;stickId=null;jx=jy=0;knob.style.transform='';for(const k in keys)keys[k]=false;}
+let settingsFrom='play';
+function setMode(m){
+  mode=m;letGo();document.body.classList.toggle('menu',m!=='play');
+  el('title').classList.toggle('show',m==='title');el('pause').classList.toggle('show',m==='pause');
+  if(ac&&m==='pause'&&amb)amb.wash.g.gain.value=0;
+}
+function startGame(){setMode('play');}
+function pauseGame(from){
+  settingsFrom=from;const t=from==='title';
+  el('pauseHead').textContent=t?'SETTINGS':'PAUSED';el('resume').textContent=t?'BACK':'RESUME';el('quit').style.display=t?'none':'';
+  setMode('pause');
+}
+el('start').onclick=()=>{audio();startGame();};
+el('titleSet').onclick=()=>{audio();pauseGame('title');};
+el('resume').onclick=()=>setMode(settingsFrom);
+el('quit').onclick=()=>setMode('title');
+el('pauseBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play'&&!dead)pauseGame('play');});
+addEventListener('keydown',e=>{if(e.key!=='Escape'&&e.key.toLowerCase()!=='p')return;if(mode==='play'&&!dead)pauseGame('play');else if(mode==='pause')setMode(settingsFrom);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!dead)pauseGame('play');});
+/* the logo is painted small and scaled up, so it has the same chunky pixels as the game */
+(function(){
+  const g=el('logo').getContext('2d');g.textAlign='center';g.textBaseline='middle';
+  const word=(s,y,size,col)=>{g.font='900 '+size+'px Impact,"Arial Black",sans-serif';g.fillStyle='#000';[[2,2],[-1,0],[1,0],[0,-1]].forEach(o=>g.fillText(s,80+o[0],y+o[1],150));g.fillStyle=col;g.fillText(s,80,y,150);};
+  word('DEAD OF',20,26,'#e8e4ff');word('NITE',58,48,'#c8141c');
+  [[46,76,9],[57,78,5],[79,76,13],[96,77,7],[112,75,10]].forEach(d=>{g.fillStyle='#8e0a10';g.fillRect(d[0],d[1]-3,2,d[2]);g.fillRect(d[0]-1,d[1]-4+d[2],4,3);});
+})();
+applyOpts();
+function titleCamera(t){
+  cam.position.set(Math.sin(t*.12)*6,3.1+Math.sin(t*.21)*.3,dist+3);cam.lookAt(Math.sin(t*.12)*2.5,2.4,-1);camX=0;camZ=5;
+}
+document.body.classList.add('menu');el('title').classList.add('show');
+
+let lastMs=0,frames=0,fpsFrom=0;
 function frame(ms){
-  const t=ms/1000,dt=Math.min(.05,t-lastMs);lastMs=t;walk(t);ambience(dt,true);
+  const t=ms/1000,dt=Math.min(.05,t-lastMs);lastMs=t;
+  frames++;if(t-fpsFrom>=.5){el('fps').textContent=Math.round(frames/(t-fpsFrom))+' FPS';frames=0;fpsFrom=t;}
+  if(mode==='play')walk(t);else if(mode==='title'&&!indoors)titleCamera(t);
+  ambience(dt,mode==='play');
   items.forEach((i,k)=>{i.g.position.y=i.y+Math.sin(t*2+k)*.1;i.c.rotation.y=t*1.8;i.a.position.y=1.05+Math.sin(t*4+k)*.1;i.a.rotation.y=t*2;});
   const r=(t*.9)%14;rat.position.set(r<7?-4+r:3-(r-7),0,2.1);rat.rotation.y=r<7?0:Math.PI;
   weather(t);parkAnim(t);alleyAnim(t);

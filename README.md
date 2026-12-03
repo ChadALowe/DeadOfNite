@@ -13,6 +13,7 @@ Open `index.html` in a browser. It needs an internet connection to load Three.js
 | Look / aim | Drag the screen, or drag from FIRE | Mouse drag |
 | Shoot | FIRE | Space |
 | Draw / holster | Tap the weapon button | 1, 2, 3 or Q |
+| Pause | II button | Esc or P |
 | Choose weapon | Hold the weapon button and slide | 1, 2, 3 |
 | Reload | RELOAD | R |
 | Switch shoulder | SIDE | V |
