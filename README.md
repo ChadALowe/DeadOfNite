@@ -23,8 +23,16 @@ All textures, models and sounds are generated in code.
 
 ## Story
 
-You wake in St Nite's Hospital with no memory. Chapter one: read your file, get out of your gown at locker 12, find the keycard on Ward 14,
-stop what wakes up, and get out onto the street. NEW GAME starts from the hospital.
+You wake in St Nite's Hospital with no memory. Chapter one:
+
+1. **Ward 12**: read your file, get dressed at locker 12, find the keycard and pistol, and glimpse something shuffle past.
+2. **Stairwell**: pitch dark. Find the torch.
+3. **Reception**: newspapers, an emergency broadcast, and Nurse Amara locked in the security office.
+4. **Basement**: restart the generator past the mortuary. Your first fight, with six rounds.
+5. **Ambulance bay**: your first look outside.
+6. **The street**: starts quiet and builds as you progress.
+
+NEW GAME starts from the hospital.
 
 ## Getting out
 

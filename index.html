@@ -1451,7 +1451,7 @@ function equip(i){const was=cur;cur=i;reloading=0;cool=.2;if(i<0)firing=false;el
 function swap(){let i=cur;do{i++;if(i>=guns.length){i=-1;break;}}while(!guns[i].have);equip(i);}
 let shoulderSide=1,sideNow=1;
 function switchShoulder(){shoulderSide*=-1;beep(340,.05,.1);}
-function reload(){if(!armed()||reloading>0||guns[cur].ammo===guns[cur].mag)return;reloading=guns[cur].reload;beep(220,.08,.15);ui();}
+function reload(){if(ward){if(armed()&&!guns[cur].ammo)el('msg').textContent='No spare rounds.';return;}if(!armed()||reloading>0||guns[cur].ammo===guns[cur].mag)return;reloading=guns[cur].reload;beep(220,.08,.15);ui();}
 
 /* sound is synthesised, and starts on the first touch */
 let ac=null,noiseBuf=null,master=null,volume=1;
@@ -1603,6 +1603,8 @@ let health=100,kills=0,sinceHurt=99,hurtFlash=0,groanT=2,dead=false;
 function groan(v){if(!ac)return;const o=ac.createOscillator(),gn=ac.createGain(),f=ac.createBiquadFilter(),n=ac.currentTime,base=70+Math.random()*50;
   o.type='sawtooth';o.frequency.setValueAtTime(base,n);o.frequency.linearRampToValueAtTime(base*.65,n+.8);f.type='lowpass';f.frequency.value=480;
   gn.gain.setValueAtTime(.001,n);gn.gain.linearRampToValueAtTime(v,n+.2);gn.gain.exponentialRampToValueAtTime(.001,n+.9);o.connect(f);f.connect(gn);gn.connect(master);o.start();o.stop(n+.95);}
+/* how many can be about at once: the further you get, the more wake */
+const streetCap=()=>typeof Q==='undefined'||countdown>0||Q.done?6:Math.min(5,1+Q.seen+Q.key+Q.fuse+Q.token);
 function spawn(z){
   const p=player.position;
   for(let i=0;i<12;i++){const side=p.z>34,x=side?43+Math.random()*8:p.x+(Math.random()<.5?-1:1)*(11+Math.random()*10),zz=side?p.z+(Math.random()<.5?-1:1)*(10+Math.random()*9):1+Math.random()*(Math.random()<.75?13:28);
@@ -1654,7 +1656,7 @@ function updateZombies(t,dt){
       if(z.g.visible){z.fall+=dt;if(z.pool&&z.fall<4)z.pool.scale.setScalar(.3+Math.max(0,z.fall-.5)*.5);const k=Math.min(1,z.fall/.7);if(z.crawl){z.body.rotation.x+=(1.56-z.body.rotation.x)*Math.min(1,dt*6);z.body.position.y=.08-Math.max(0,z.fall-2.5)*.35;}
         else{z.body.rotation.x=-k*k*1.5;z.body.position.y=k*.12-Math.max(0,z.fall-2.5)*.5;}
         if(z.fall>3.4)z.g.visible=false;}
-      else{z.wait-=dt;if(z.wait<=0)spawn(z);}
+      else{z.wait-=dt;if(z.wait<=0&&zombies.filter(o=>o.alive).length<streetCap())spawn(z);}
       return;
     }
     const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)||1;
@@ -1889,7 +1891,7 @@ function walk(t){
   combat(t,dt);
   const spread=armed()?.07*(1-gait):0;legL[0].rotation.z=-spread;legR[0].rotation.z=spread;
   if(armed()){player.rotation.y=yaw+Math.PI;holdWeapon();}
-  p.y=indoors?0:ground(p.z);
+  p.y=ward?floorY(p):indoors?0:ground(p.z);
   if(!busy){
     if(!indoors&&p.z<.15&&p.z>-.6&&Math.abs(p.x+15.2)<.8)travel(true);
     else if(indoors&&!ward&&p.z<-3.35&&Math.abs(p.x+1.85)<.8)travel(false);
@@ -2029,7 +2031,7 @@ addEventListener('pagehide',()=>{if(started)save();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save();});
 
 /* ---------- the way out: key -> fuse, plus a token, then call Bus 52 and survive until it arrives ---------- */
-const Q={dressed:0,seen2:0,seen:0,key:0,fuse:0,token:0,done:0,time:0,ward:0,wfile:0,wkey:0,wzed:0};
+const Q={zone:0,torch:0,nurse:0,power:0,glimpse:0,dressed:0,seen2:0,seen:0,key:0,fuse:0,token:0,done:0,time:0,ward:0,wfile:0,wkey:0,wzed:0};
 const BUS_WAIT=45;
 let countdown=0,busT=-1,told='',busClear=false;
 const amber=()=>glow({color:0xfff27a});
@@ -2138,19 +2140,29 @@ showObjective();
 
 /* ---------- chapter one: Ward 12 ---------- */
 hosp.background=new THREE.Color(0x03040a);hosp.fog=new THREE.Fog(0x03040a,7,24);
-hosp.add(new THREE.AmbientLight(0x8a96c0,.62));
+const wardAmb=new THREE.AmbientLight(0x8a96c0,.62);hosp.add(wardAmb);
+/* the torch is always in the scene (at zero) so finding it costs nothing */
+const torchLight=new THREE.SpotLight(0xfff2d0,0,19,.55,.5,1);hosp.add(torchLight,torchLight.target);
+/* stairs: the only place the floor is not flat */
+const floorY=p=>p.x>30&&p.x<50?Math.max(0,Math.min(2,(p.z+3)/3)):0;
 const wardLights=[[0,3.6,4,0xd8f0e8,.9],[0,3.6,-5,0xd8f0e8,.8],[0,3.4,-19,0x9ab0ff,.5],[-5,2.6,-8,0xffc870,.9],[5,3.6,-16,0xc8e0ff,.65]].map(l=>{const p=new THREE.PointLight(l[3],l[4],11,2);p.position.set(l[0],l[1],l[2]);hosp.add(p);return p;});
-const WALK=[[-3.65,3.65,.35,7.65],[-.85,.85,-.6,.6],[-1.65,1.65,-21.6,-.35],[-2.6,-1.4,-8.8,-7.2],[-7.65,-2.35,-10.65,-5.35],[1.4,2.6,-16.8,-15.2],[2.35,7.65,-18.65,-13.35]];
+const WALK=[
+ [37.35,42.65,-8.65,8.65],
+ [72.35,84.65,-9.6,7.65],[84.4,87.65,.75,7.65],[84.4,87.65,-9.6,-4.35],
+ [118.35,121.65,-9.4,7.6],[116.35,123.65,-16.65,-8.8],[112.35,117.7,-4.65,2.65],[117.2,118.8,-2,-.4],
+ [153.35,166.65,-13.6,7.6],
+ [-3.65,3.65,.35,7.65],[-.85,.85,-.6,.6],[-1.65,1.65,-21.6,-.35],[-2.6,-1.4,-8.8,-7.2],[-7.65,-2.35,-10.65,-5.35],[1.4,2.6,-16.8,-15.2],[2.35,7.65,-18.65,-13.35]];
 const wardOk=(x,z,m)=>WALK.some(r=>x>=r[0]-m&&x<=r[1]+m&&z>=r[2]-m&&z<=r[3]+m);
 function wardSlide(p,ox,oz){if(wardOk(p.x,p.z,0))return;if(wardOk(p.x,oz,0))p.z=oz;else if(wardOk(ox,p.z,0))p.x=ox;else{p.x=ox;p.z=oz;}}
-const wardSolids=[[-2.5,4.4,.75],[-2.5,5.6,.75],[2.6,4.8,.75],[2.6,6,.75],[-5,-8.4,.7],[-5.9,-8.4,.5],[5.9,-17.4,.8],[4.9,-17.4,.8],[1.3,-11.4,.4],[6.6,-14.2,.45]];
+const wardSolids=[[75,1.6,.45],[75.85,1.6,.45],[76.7,1.6,.45],[77.55,1.6,.45],[75,-.6,.45],[75.85,-.6,.45],[76.7,-.6,.45],[77.55,-.6,.45],[77,4.6,.6],[78.4,-5.4,.7],[79.5,-5.4,.7],[80.5,-5.4,.7],[81.6,-5.4,.7],
+ [115.5,.4,.6],[115.5,1.9,.6],[113,-.3,.7],[119.2,-16,.8],[120.8,-16,.8],[164.4,-2.5,1.35],[164.4,-4.2,1.35],[164.4,-5.9,1.35],[-2.5,4.4,.75],[-2.5,5.6,.75],[2.6,4.8,.75],[2.6,6,.75],[-5,-8.4,.7],[-5.9,-8.4,.5],[5.9,-17.4,.8],[4.9,-17.4,.8],[1.3,-11.4,.4],[6.6,-14.2,.45]];
 /* camera: stays inside the walls and pulls in when a wall is behind you */
 function wardBoom(p,x,z){let bx=p.x,bz=p.z;for(let i=1;i<=20;i++){const k=i/20,nx=p.x+(x-p.x)*k,nz=p.z+(z-p.z)*k;if(!wardOk(nx,nz,.22))break;bx=nx;bz=nz;}return [bx,bz];}
 function wardCamera(p){const c=wardBoom(p,p.x+Math.sin(yaw)*4.2,p.z+Math.cos(yaw)*4.2),d=Math.hypot(c[0]-p.x,c[1]-p.z);
-  cam.position.set(c[0],Math.min(4,3.2+Math.max(0,1.6-d)*.6+pitch*2),c[1]);cam.lookAt(p.x-Math.sin(yaw)*1.4,1.5,p.z-Math.cos(yaw)*1.4);}
+  const fy=floorY(p),top=Q.zone===1?6.1:4;cam.position.set(c[0],Math.min(top,fy+3.2+Math.max(0,1.6-d)*.6+pitch*2),c[1]);cam.lookAt(p.x-Math.sin(yaw)*1.4,fy+1.5,p.z-Math.cos(yaw)*1.4);}
 function wardShoulder(p,dt){const pt=pitch+kick,cp=Math.cos(pt),fx=-Math.sin(yaw)*cp,fy=Math.sin(pt),fz=-Math.cos(yaw)*cp;
   sideNow+=(shoulderSide-sideNow)*Math.min(1,dt*10);const side=.7*sideNow,c=wardBoom(p,p.x+Math.cos(yaw)*side-fx*2.8,p.z-Math.sin(yaw)*side-fz*2.8);
-  cam.position.set(c[0],Math.max(.5,Math.min(4,2.65-fy*2.8)),c[1]);cam.lookAt(c[0]+fx*10,cam.position.y+fy*10,c[1]+fz*10);}
+  cam.position.set(c[0],floorY(p)+Math.max(.5,Math.min(4,2.65-fy*2.8)),c[1]);cam.lookAt(c[0]+fx*10,cam.position.y+fy*10,c[1]+fz*10);}
 
 const wardAnims=[];
 {
@@ -2183,7 +2195,7 @@ const curtain=lit({side:THREE.DoubleSide,map:tex(64,64,g=>{for(let x=0;x<64;x+=8
 flat2(2.4,2.6,curtain,.35,1.75,7.4,0,Math.PI/2);flat2(2.6,2.6,curtain,2.6,1.75,3.5);box(.05,.05,4,metal,.35,3.1,6,hosp);
 /* signs, writing and mess */
 const sign=(w,h,tw,th,x,y,z,ry,draw,o)=>flat2(w,h,glow(Object.assign({color:0xb8bcc4,map:tex(tw,th,draw),side:THREE.DoubleSide},o)),x,y,z,0,ry);
-const board=(txt,bg,fg)=>g=>{box2(g,bg,0,0,96,24);text(g,txt,48,13,14,fg,90);};
+const board=(txt,bg,fg)=>g=>{const w=g.canvas.width;box2(g,bg,0,0,w,24);text(g,txt,w/2,13,14,fg,w-6);};
 sign(1.8,.45,96,24,0,3.55,.13,0,board('WARD 12','#1c4a9a','#fff'));
 sign(1.8,.45,96,24,-1.88,3.55,-8,Math.PI/2,board('NURSE STATION','#1c4a9a','#fff'));
 sign(1.8,.45,96,24,1.88,3.55,-16,-Math.PI/2,board('WARD 14','#1c4a9a','#fff'));
@@ -2209,6 +2221,102 @@ const hd=box(.3,.32,.3,skin,6.56,1.46,-14.22,hosp);hd.rotation.z=.42;box(.34,.1,
 /* the locked way out */
 const steel=lit({color:0x5a6678,emissive:0x0a0c12});box(2.4,3.2,.12,steel,0,1.6,-21.93,hosp);box(.06,3.2,.14,dark,0,1.6,-21.92,hosp);[-.45,.45].forEach(x=>{box(.4,.6,.02,glow({color:0x0c1428}),x,2.3,-21.86,hosp);box(.7,.1,.1,metal,x,1.35,-21.82,hosp);});
 box(.22,.34,.08,dark,1.45,1.5,-21.9,hosp);const led=box(.08,.08,.02,glow({color:0xff3a2a}),1.45,1.6,-21.85,hosp);wardAnims.push(()=>led.material.color.setHex(Q.wkey?0x3dff8a:0xff3a2a));
+
+/* ===== beyond Ward 12 ===== */
+const quad=(w,h,m,x,y,z,rx,ry)=>flat2(w,h,m,x,y,z,rx,ry);
+const fine=(w,h,m,x,y,z)=>mesh(new THREE.PlaneGeometry(w,h,Math.ceil(w*2),Math.ceil(h*2)),m,x,y,z,hosp);
+const run=(list,h,mat)=>list.forEach(w=>{const len=Math.hypot(w[2]-w[0],w[3]-w[1]),m=fine(len,h,mat?mat(len):lit({map:wallTex(len),side:THREE.DoubleSide}),(w[0]+w[2])/2,h/2,(w[1]+w[3])/2);m.rotation.y=Math.atan2(-(w[3]-w[1]),w[2]-w[0]);});
+const floorQ=(w,d,m,x,z)=>{fine(w,d,m,x,0,z).rotation.x=-Math.PI/2;},ceilQ=(w,d,x,z,y)=>{fine(w,d,ceil,x,y,z).rotation.x=Math.PI/2;};
+const doorway=(x,y,z,ry,label,col)=>{const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;hosp.add(g);
+  box(2.2,3.2,.1,lit({color:col||0x5a6678,emissive:0x0a0c12}),0,1.6,0,g);box(.06,3.2,.12,dark,0,1.6,0,g);[-.45,.45].forEach(k=>box(.6,.1,.16,metal,k,1.35,0,g));
+  const p=plane(2,.45,glow({color:0xc8c8c8,side:THREE.DoubleSide,map:tex(112,24,board(label,'#14742a','#fff'))}),0,3.5,.08,g);};
+const concrete=len=>lit({side:THREE.DoubleSide,map:tex(64,128,g=>{noise(g,64,128,['#6a6c72','#74767c','#606268','#7c7e82'],2);for(let y=0;y<128;y+=21){box2(g,'#4a4c52',0,y,64,1);for(let x=(y/21%2)*16;x<64;x+=32)box2(g,'#4a4c52',x,y,1,21);}g.fillStyle='#3a3c3a66';for(let i=0;i<6;i++){g.beginPath();g.ellipse(rnd()*64,rnd()*128,3+rnd()*7,6+rnd()*20,0,0,7);g.fill();}},len/2.4,1.4)});
+const slab=lit({map:tex(64,64,g=>noise(g,64,64,['#52545a','#5a5c62','#484a50','#62646a'],2),5,8)});
+
+/* --- stairwell --- */
+run([[37,-9,37,9],[43,-9,43,9],[37,9,43,9],[37,-9,43,-9]],6.4,concrete);ceilQ(6,18,40,0,6.4);
+floorQ(6,6,slab,40,-6);quad(6,5.4,slab,40,2.0,6.2,-Math.PI/2);
+for(let i=0;i<12;i++){const z=-3+i*.5,y=(i+1)/6;mesh(new THREE.BoxGeometry(6,y,.5,12,2,1),slab,40,y/2,z+.25,hosp);box(6,.025,.05,lit({color:0xb09a30,emissive:0x141002}),40,y+.01,z+.025,hosp);}
+box(6,2,.4,slab,40,1,3.2,hosp);
+[37.15,42.85].forEach(x=>{const r=box(.07,.07,6.4,metal,x,2.02,0,hosp);r.rotation.x=-Math.atan(1/3);for(let i=0;i<5;i++)box(.05,1,.05,metal,x,(Math.max(0,Math.min(2,(-2.8+i*1.4+3)/3)))+.5,-2.8+i*1.4,hosp);});
+doorway(40,2,8.95,Math.PI,'WARDS',0x3a4658);doorway(40,0,-8.95,0,'RECEPTION');
+quad(1.6,.9,glow({color:0x9a9aa0,side:THREE.DoubleSide,map:tex(96,54,g=>{box2(g,'#e8ece8',0,0,96,54);text(g,'LEVEL 2',48,15,15,'#1c4a9a',90);text(g,'RECEPTION ↓',48,38,12,'#111',90);})}),37.03,3.6,2,0,Math.PI/2);
+quad(3,1.1,glow({color:0xb8bcc4,transparent:true,side:THREE.DoubleSide,map:tex(128,48,scrawl('STAY IN THE LIGHT','#8e1014'))}),42.97,2.2,-4,0,-Math.PI/2);
+/* the porter's bag the torch spills out of */
+box(.7,.35,.4,lit({color:0x1c3f7a,emissive:0x040a14}),41.9,2.17,5.2,hosp);box(.5,.5,.5,lit({color:0xc9a227,emissive:0x181204}),37.7,.25,-7.8,hosp);
+
+/* --- reception and waiting room --- */
+run([[72,-10,72,8],[88,-10,88,8],[72,8,88,8],[72,-10,77,-10],[83,-10,88,-10]],4.2);floorQ(16,18,lino,80,-1);ceilQ(16,18,80,-1,4.2);
+[[76,3],[84,3],[76,-5],[84,-5]].forEach(l=>quad(1.6,.55,glow({color:0x5a6a70}),l[0],4.19,l[1],Math.PI/2));
+const chairM=lit({color:0x2a5a9a,emissive:0x040c1a});
+const chair=(x,z,turn,tip)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.set(0,turn,0);hosp.add(g);box(.7,.09,.65,chairM,0,.62,0,g);box(.7,.65,.08,chairM,0,.98,.3,g);[-.3,.3].forEach(a=>[-.26,.26].forEach(b=>box(.06,.62,.06,metal,a,.31,b,g)));if(tip){g.rotation.z=1.5;g.position.y=.36;}};
+[0,1,2,3].forEach(i=>{chair(75+i*.85,1.6,0);chair(75+i*.85,-.6,Math.PI,i===2);});chair(78.9,3.9,.7,true);chair(83,2.4,2.2,true);
+/* desk with a lamp and a bell */
+box(4.2,1.15,.9,lit({color:0x8a9aa8,emissive:0x0c1014}),80,.58,-5.4,hosp);box(4.4,.1,1.05,lit({map:wood}),80,1.2,-5.4,hosp);
+mesh(new THREE.ConeGeometry(.16,.18,6),glow({color:0xffd890}),81.4,1.6,-5.4,hosp);box(.04,.3,.04,dark,81.4,1.38,-5.4,hosp);
+quad(2.6,.5,glow({color:0xc0c4cc,side:THREE.DoubleSide,map:tex(128,24,board('RECEPTION','#1c4a9a','#fff'))}),80,3.3,-5.4);
+[-1.9,1.9].forEach(k=>box(.04,.65,.04,dark,80+k*.62,3.85,-5.4,hosp));
+/* front doors: glass, dead without power */
+const night=glow({color:0xb0b8d0,map:tex(160,100,g=>{shade(g,160,100,[[0,'#0c0e50'],[1,'#1a1c40']]);box2(g,'#16142a',0,62,160,38);for(let i=0;i<9;i++)box2(g,'#ffd88a',8+Math.floor(rnd()*140),40+Math.floor(rnd()*18),3,4);for(let i=0;i<150;i++)box2(g,'#8f9cd088',Math.floor(rnd()*160),Math.floor(rnd()*96),1,4);box2(g,'#c8d8d033',0,0,160,100);})});
+quad(6,3.4,night,80,1.7,-10.15);[-3,-1.5,0,1.5,3].forEach(k=>box(.12,3.4,.2,frame,80+k,1.7,-10.05,hosp));[0,3.4].forEach(y=>box(6.1,.14,.2,frame,80,y,-10.05,hosp));box(6,.8,.2,lintel,80,3.85,-10,hosp);
+const doorLed=box(.14,.14,.05,glow({color:0xff3a2a}),83.4,1.7,-9.92,hosp);
+wardAnims.push(()=>doorLed.material.color.setHex(Q.power?0x3dff8a:0xff3a2a));
+quad(2,.5,glow({color:0xffffff,map:tex(96,24,board('EXIT','#14742a','#fff'))}),80,3.85,-9.88);
+/* the security office, and Nurse Amara behind its window */
+const officeWall=lit({color:0x7a8c94,emissive:0x0a0e10});
+box(.2,1.3,4.4,officeWall,85,.65,-1.8,hosp);box(.2,1.2,4.4,officeWall,85,3.6,-1.8,hosp);[-4,.4].forEach(z=>box(.2,4.2,.3,officeWall,85,2.1,z,hosp));box(3,4.2,.2,officeWall,86.5,2.1,-4,hosp);box(3,4.2,.2,officeWall,86.5,2.1,.4,hosp);
+quad(4.2,1.7,glow({color:0xbfe8ff,transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false}),84.95,2.15,-1.8,0,-Math.PI/2);[-2.9,-1.8,-.7].forEach(z=>box(.07,1.7,.07,dark,84.95,2.15,z,hosp));
+quad(1.8,.4,glow({color:0xc0c4cc,side:THREE.DoubleSide,map:tex(112,24,board('SECURITY','#17335f','#ffd23a'))}),84.87,3.4,-1.8,0,-Math.PI/2);
+{const g=new THREE.Group();g.position.set(86,0,-1.8);g.rotation.y=-Math.PI/2;hosp.add(g);
+const scrubs=lit({color:0x1f7a8a,emissive:0x04161a}),sk=lit({color:0x8a5a3c,emissive:0x120a06}),hr=lit({color:0x140c08});
+loft([[1.1,.17,.12],[.1,.14,.11]],lit({color:0x14606e}),g,0,0,0,8);loft([[2.0,.07,.07],[1.92,.27,.14],[1.6,.24,.15],[1.1,.2,.13]],scrubs,g,0,0,0,8);
+loft([[2.4,.02,.02],[2.34,.12,.13],[2.18,.12,.13],[2.06,.06,.07]],sk,g,0,0,0,8);loft([[2.48,.02,.02],[2.43,.15,.15,-.02],[2.25,.16,.15,-.05],[2.12,.09,.07,-.1]],hr,g,0,0,0,8);mesh(new THREE.SphereGeometry(.09,7,6),hr,0,2.34,-.17,g);
+[-.05,.05].forEach(x=>box(.03,.02,.01,dark,x,2.24,.128,g));box(.1,.13,.02,lit({color:0xf4f6fa}),.1,1.7,.15,g);
+[-1,1].forEach(k=>{const a=box(.1,.7,.11,scrubs,k*.31,1.58,.05,g);a.rotation.z=k*.12;box(.08,.12,.08,sk,k*.35,1.18,.08,g);});}
+/* the television that never stops */
+const tvC=document.createElement('canvas');tvC.width=128;tvC.height=80;const tvG=tvC.getContext('2d'),tvT=new THREE.CanvasTexture(tvC);tvT.magFilter=tvT.minFilter=THREE.NearestFilter;
+box(2.7,1.75,.14,dark,76,2.7,7.88,hosp);quad(2.5,1.55,glow({color:0xd0d0d0,map:tvT}),76,2.7,7.79,0,Math.PI);
+let tvNext=0;wardAnims.push(t=>{if(Q.zone!==2||t<tvNext)return;tvNext=t+.15;const g=tvG;box2(g,'#101c4a',0,0,128,80);box2(g,'#c8141c',0,0,128,16);text(g,'EMERGENCY BROADCAST',64,9,10,'#fff',122);
+  text(g,Math.floor(t/4)%2?'STAY INDOORS':'DO NOT SLEEP',64,34,16,'#fff',120);text(g,Math.floor(t/4)%2?'LOCK YOUR DOORS':'KEEP LIGHTS ON',64,52,11,'#ffe14a',118);box2(g,'#ffe14a',0,66,128,14);const m='NO SUNRISE FOR 19 DAYS  •  AVOID NITE STREET VIADUCT  •  ';g.font='bold 10px sans-serif';g.textAlign='left';g.fillStyle='#111';const w=g.measureText(m).width,x=-((t*28)%w);g.fillText(m,x,74);g.fillText(m,x+w,74);g.textAlign='center';
+  for(let i=0;i<60;i++)box2(g,'#ffffff30',Math.floor(Math.random()*128),Math.floor(Math.random()*80),2,1);tvT.needsUpdate=true;});
+/* newspapers on a low table */
+box(1.6,.1,.9,lit({map:wood}),77,.5,4.6,hosp);[-.7,.7].forEach(k=>box(.1,.5,.8,dark,77+k,.25,4.6,hosp));
+['DAY 3','DAY 19','DAY 33'].forEach((d,i)=>{const p=quad(.42,.55,lit({map:tex(32,42,g=>{box2(g,'#e8e4d4',0,0,32,42);text(g,'BRUM MAIL',16,6,6,'#111',30);box2(g,'#c8141c',1,10,30,9);text(g,d,16,15,8,'#fff',28);for(let y=22;y<40;y+=3)box2(g,'#777',3,y,26,1);}),emissive:0x181818}),76.55+i*.46,.56+i*.002,4.6,-Math.PI/2);p.rotation.z=(i-1)*.25;});
+doorway(87.9,0,5.8,-Math.PI/2,'STAIRS',0x3a4658);doorway(72.1,0,0,Math.PI/2,'BASEMENT',0x4a3a2a);
+quad(3.2,1.2,glow({color:0xb8bcc4,transparent:true,side:THREE.DoubleSide,map:tex(128,48,scrawl('IT CAME BACK','#8e1014'))}),72.04,2.3,-5.5,0,Math.PI/2);
+
+/* --- basement: corridor, mortuary and generator room --- */
+run([[118,-9,118,-2.4],[118,0,118,8],[122,8,122,-9],[118,8,122,8],[118,-9,116,-9],[122,-9,124,-9],[116,-9,116,-17],[124,-9,124,-17],[116,-17,124,-17],[112,-5,112,3],[112,-5,118,-5],[112,3,118,3],[118,-5,118,-2.4],[118,0,118,3]],4.2,concrete);
+floorQ(14,26,slab,118,-4.5);ceilQ(14,26,118,-4.5,4.2);
+[[1.9,.1],[1.9,-.1]].forEach((p,i)=>box(.18,.18,25,lit({color:i?0x8a4a2a:0x4a6a5a,emissive:0x0c0804}),120+(i?-1.75:1.75),3.85,-4.5,hosp));
+doorway(120,0,7.9,Math.PI,'RECEPTION');box(.2,.9,2.6,lintel,118,3.75,-1.2,hosp);
+quad(2,.45,glow({color:0xb0b4bc,side:THREE.DoubleSide,map:tex(112,24,board('MORTUARY','#17132c','#e8e4ff'))}),118.14,3.6,-1.2,0,Math.PI/2);
+const steelD=lit({color:0x8a949c,emissive:0x0c1014});
+for(let r=0;r<2;r++)for(let c=0;c<4;c++){const x=112.15,z=-3.9+c*1.8,y=.85+r*1.2,open=r===0&&c===2;box(.1,1,1.5,open?dark:steelD,x,y,z,hosp);if(!open)box(.08,.08,.4,dark,x+.1,y+.2,z,hosp);else{box(1.8,.1,1.1,steelD,x+.9,y-.35,z,hosp);box(1.6,.06,.9,lit({color:0xc8ccd0}),x+.9,y-.27,z,hosp);}}
+box(1.1,.12,2.2,steelD,115.5,.95,1.2,hosp);box(.9,.35,1.9,lit({color:0xd0d4d0,emissive:0x0c0e10}),115.5,1.18,1.2,hosp);[-.45,.45].forEach(a=>[-.9,.9].forEach(b=>box(.08,.95,.08,dark,115.5+a,.48,1.2+b,hosp)));
+/* the generator */
+const engine=lit({color:0xc9a227,emissive:0x141002});box(2.6,1.5,1.3,engine,120,.95,-16,hosp);box(2.8,.25,1.5,dark,120,.13,-16,hosp);[-.7,0,.7].forEach(k=>mesh(new THREE.CylinderGeometry(.24,.24,.5,8),metal,120+k,1.9,-16,hosp));
+quad(.9,.7,glow({color:0xb0b0b0,map:tex(48,36,g=>{box2(g,'#2a2a32',0,0,48,36);text(g,'GENERATOR',24,8,7,'#ffe14a',44);for(let i=0;i<3;i++){g.fillStyle='#e8e4d8';g.beginPath();g.arc(10+i*14,22,5,0,7);g.fill();box2(g,'#c8141c',10+i*14,18,1,5);}})}),119.4,1.1,-15.33);
+const lever=box(.1,.5,.1,lit({color:0xc8141c,emissive:0x200404}),120.7,1.35,-15.28,hosp);const genLed=box(.14,.14,.04,glow({color:0xff3a2a}),120.7,1.75,-15.32,hosp);
+wardAnims.push(t=>{lever.rotation.z=Q.power?-.7:.7;genLed.material.color.setHex(Q.power?0x3dff8a:0xff3a2a);if(Q.power&&Q.zone===3)lever.position.x=120.7+Math.sin(t*60)*.008;});
+quad(2.4,.9,glow({color:0x909090,transparent:true,side:THREE.DoubleSide,map:tex(128,48,scrawl('DON’T LOOK','#8e1014'))}),117.9,2.2,4,0,Math.PI/2);
+
+/* --- ambulance bay, under the open sky --- */
+const yard=len=>lit({side:THREE.DoubleSide,map:brick(len/2,1.4)});
+run([[153,-14,153,8],[167,-14,167,8],[153,8,167,8]],3.4,yard);run([[153,-14,157.5,-14],[162.5,-14,167,-14]],3.4,yard);
+floorQ(30,40,lit({map:tex(64,64,g=>noise(g,64,64,['#2c2845','#332e4e','#27233d','#37304f'],2),8,10)}),160,-8);
+doorway(160,0,7.9,Math.PI,'RECEPTION');
+for(let x=157.6;x<=162.5;x+=.44)box(.07,2.4,.07,dark,x,1.2,-14,hosp);[.4,2.3].forEach(y=>box(5,.08,.08,dark,160,y,-14,hosp));
+const yel=lit({color:0xd8e020,emissive:0x2a2e04}),checks=lit({emissive:0x10140a,map:tex(64,16,g=>{for(let x=0;x<64;x+=8)for(let y=0;y<16;y+=8)box2(g,(x+y)%16?'#1c7a3a':'#e0e828',x,y,8,8);},2,1)});
+box(2.5,2.4,4,yel,164.4,1.85,-5,hosp);box(2.4,1.5,1.5,yel,164.4,1.4,-2.3,hosp);box(2.52,.7,4.02,checks,164.4,1.5,-5,hosp);box(2.2,.65,.05,lit({color:0x14203c}),164.4,1.75,-1.52,hosp);
+[-1,1].forEach(k=>[-6.3,-2.6].forEach(z=>{const w=mesh(new THREE.CylinderGeometry(.5,.5,.3,10),dark,164.4+k*1.2,.5,z,hosp);w.rotation.z=Math.PI/2;}));
+quad(2,.5,glow({color:0xe0e0e0,map:tex(112,28,board('AMBULANCE','#f2f2ee','#14742a'))}),163.13,2.45,-5,0,-Math.PI/2);
+const blueBar=box(1.6,.16,.3,glow({color:0x2a6aff}),164.4,3.14,-3.2,hosp);wardAnims.push(t=>blueBar.material.color.setHex((t*3)%1<.5?0x4a8aff:0x0c1c50));
+quad(10,6,glow({color:0x7a80b0,fog:false,map:tex(160,96,g=>{shade(g,160,96,[[0,'#06083a'],[1,'#14163a']]);[[4,30,26,66],[34,44,30,52],[70,20,18,76],[96,40,34,56],[134,28,24,68]].forEach(b=>{box2(g,'#14122a',...b);for(let y=b[1]+4;y<92;y+=8)for(let x=b[0]+3;x<b[0]+b[2]-3;x+=7)if(rnd()<.18)box2(g,'#ffd88a',x,y,2,3);});})}),160,3,-21);
+const drops2=new Float32Array(260*6),rainG=new THREE.BufferGeometry();rainG.setAttribute('position',new THREE.BufferAttribute(drops2,3));
+const rain2=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xaab6ff,transparent:true,opacity:.45}));rain2.frustumCulled=false;hosp.add(rain2);
+const seeds=Array.from({length:260},(_,i)=>[153.2+(i*7.37%13.6),(i*3.1%7),-14+(i*5.71%21)]);
+wardAnims.push(t=>{rain2.visible=Q.zone===4;if(!rain2.visible)return;seeds.forEach((d,i)=>{const y=7-((d[1]+t*12)%7);drops2.set([d[0],y,d[2],d[0]+.04,y+.4,d[2]],i*6);});rainG.attributes.position.needsUpdate=true;});
 }
 /* pick-ups: your file, and the officer's keycard and pistol */
 const fileItem=thing(-4.8,1.35,-8.2,hosp,g=>{box(.4,.05,.52,amber(),0,0,0,g);halo2(g);});
@@ -2227,72 +2335,141 @@ function getDressed(){
   Q.dressed=1;busy=true;letGo();el('fade').style.opacity=1;beep(300,.15,.15);
   setTimeout(()=>{dress(true);el('fade').style.opacity=0;busy=false;lock=true;el('msg').textContent='Your own clothes. The jacket still smells of rain.';save();},600);
 }
+const torchItem=thing(41.6,2.5,5.4,hosp,g=>{const m=mesh(new THREE.CylinderGeometry(.07,.09,.42,8),amber(),0,0,0,g);m.rotation.z=1.4;halo2(g);});
+const ammoItem=thing(117.4,.9,-13,hosp,g=>{box(.28,.18,.2,amber(),0,0,0,g);halo2(g);});
 /* story pages */
 const noteEl=document.createElement('div');
 noteEl.id='note';noteEl.style.cssText='position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#000c;padding:18px;box-sizing:border-box';
 noteEl.innerHTML='<div style="max-width:340px;max-height:100%;overflow:auto;background:#e8e0c8;color:#1c1830;font:14px/1.5 monospace;padding:18px;box-shadow:0 0 0 3px #000"><b id="noteHead"></b><p id="noteBody" style="white-space:pre-line"></p><button id="noteOk" style="width:100%;padding:12px;font:bold 15px monospace;background:#1c1830;color:#fff;border:0">CONTINUE</button></div>';
 document.body.appendChild(noteEl);
-function page(head,body){letGo();busy=true;el('noteHead').textContent=head;el('noteBody').textContent=body;noteEl.style.display='flex';}
-el('noteOk').onclick=()=>{noteEl.style.display='none';busy=false;lock=true;};
+let pageThen=null;
+function page(head,body,then){pageThen=then||null;letGo();busy=true;el('noteHead').textContent=head;el('noteBody').textContent=body;noteEl.style.display='flex';}
+el('noteOk').onclick=()=>{noteEl.style.display='none';busy=false;lock=true;const n=pageThen;pageThen=null;if(n)n();};
 
 function resetZombie(){wz.alive=false;wz.g.visible=false;wz.pool=null;wz.chest.set(0,1.4,-99);}
 function wakeZombie(){
-  const z=wz;z.alive=true;z.g.visible=true;z.g.position.set(0,0,-4);z.hp=z.sh.hp;z.crawl=false;z.neck.visible=true;z.neckStump.visible=false;z.limbHp=[45,45,45,45];
-  z.limbs.forEach(l=>l.forEach(j=>j.visible=true));z.stumps.forEach(l=>l.forEach(j=>j.visible=false));z.body.position.set(0,0,0);z.body.rotation.set(0,0,0);z.fall=0;z.hurtT=0;z.cool=1;z.swing=0;z.speed=.75*z.sh.sp;z.phase=0;z.chest.set(0,1.4,-4);
+  const z=wz;z.alive=true;z.g.visible=true;z.g.position.set(119.2,0,-1.2);z.g.rotation.y=Math.PI;z.hp=z.sh.hp;z.crawl=false;z.neck.visible=true;z.neckStump.visible=false;z.limbHp=[45,45,45,45];
+  z.limbs.forEach(l=>l.forEach(j=>j.visible=true));z.stumps.forEach(l=>l.forEach(j=>j.visible=false));z.body.position.set(0,0,0);z.body.rotation.set(0,0,0);z.fall=0;z.hurtT=0;z.cool=2.5;z.swing=0;z.speed=.62*z.sh.sp;z.phase=0;z.pool=null;z.chest.set(119.2,1.4,-1.2);
 }
 function enterWard(){
-  ward=true;indoors=true;busy=false;hosp.add(player);dress(!!Q.dressed);player.position.set(-.9,0,5);player.rotation.y=Math.PI;yaw=0;pitch=0;lock=true;
-  resetZombie();if(Q.wkey&&!Q.wzed)wakeZombie();
+  ward=true;indoors=true;busy=false;hosp.add(player);dress(!!Q.dressed);arrive(ZONES[Q.zone].at[0],ZONES[Q.zone].at[1],0);
   el('msg').textContent='Joystick to walk. Drag elsewhere to look.';showObjective();
-  if(!Q.wfile&&!Q.wkey)page('BIRMINGHAM. NIGHT.',"You wake up in a hospital bed.\n\nYou are wearing a thin gown. The monitor is still beeping. The corridor lights are failing. Nobody comes when you call.\n\nThe band on your wrist says: BED 12.\n\nYou don't remember how you got here.");
+  if(!Q.zone&&!Q.wfile&&!Q.wkey)page('BIRMINGHAM. NIGHT.',"You wake up in a hospital bed.\n\nYou are wearing a thin gown. The monitor is still beeping. The corridor lights are failing. Nobody comes when you call.\n\nThe band on your wrist says: BED 12.\n\nYou don't remember how you got here.");
 }
 function leaveWard(){
   busy=true;el('fade').style.opacity=1;
   setTimeout(()=>{
+    guns[0].ammo=guns[0].mag;ui();
     ward=false;indoors=false;Q.ward=1;scene.add(player);dress(true);resetZombie();
     debris.splice(0).forEach(d=>d.part.parent&&d.part.parent.remove(d.part));splats.forEach(m=>{m.visible=false;scene.add(m);});
     player.position.set(2.7,0,28.6);player.rotation.y=Math.PI;camX=2.7;camZ=28.6;yaw=0;pitch=0;lock=true;busy=false;
-    zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=6+k*2;});
+    zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=25+k*9;});
     el('fade').style.opacity=0;el('msg').textContent='The doors lock behind you. Get to the 52.';save();
     page('OUTSIDE',"Rain. No cars moving. No dawn.\n\nIn your pocket there is a bus ticket, with your own handwriting on the back:\n\n\"GET THE 52. DON'T TRUST THE DARK.\"");
   },500);
 }
-function wardRespawn(){player.position.set(-.9,0,5);yaw=0;resetZombie();if(Q.wkey&&!Q.wzed)wakeZombie();}
+function wardRespawn(){if(Q.wkey)guns[0].ammo=6;ui();arrive(ZONES[Q.zone].at[0],ZONES[Q.zone].at[1],0);}
+/* each area: where you arrive, how it is lit */
+const ZONES=[
+ {at:[-.9,5],amb:.62,bg:0x03040a,fog:[7,24],lights:[[0,3.6,4,0xd8f0e8,.9],[0,3.6,-5,0xd8f0e8,.8],[0,3.4,-19,0x9ab0ff,.5],[-5,2.6,-8,0xffc870,.9],[5,3.6,-16,0xc8e0ff,.65]]},
+ {at:[40,7],amb:.22,bg:0x010204,fog:[4,17],lights:[[40,5,7,0x6a8aff,.35],[40,2.5,-7.6,0x3dff8a,.45],[40,3,0,0x000000,0],[40,3,0,0x000000,0],[40,3,0,0x000000,0]]},
+ {at:[86,6],amb:.36,bg:0x04050c,fog:[9,28],lights:[[76,2.8,6.4,0x6a8aff,.8],[81.4,2.4,-5,0xffc870,.9],[86,3.2,-1.8,0xffe0a0,1],[80,2.6,-8.6,0x6a80ff,.6],[75,3.6,-2,0xc8e0ff,.25]]},
+ {at:[120,5.6],amb:.2,bg:0x020203,fog:[5,20],lights:[[120,3.5,5,0xff8a5a,.55],[115,3.4,-1,0x6affd0,.55],[120,3.5,-14,0xff3a2a,.6],[120,3.5,-5,0xff8a5a,.3],[120,3,0,0x000000,0]]},
+ {at:[160,5.5],amb:.72,bg:0x07093a,fog:[10,34],lights:[[160,4,6,0xffc870,.9],[163,4,-3,0x4a7aff,.7],[157,4,-9,0x8fa2ff,.5],[160,4,-17,0xffb860,.7],[160,3,0,0x000000,0]]}];
+function lightZone(){
+  const z=ZONES[Q.zone],on=Q.power&&(Q.zone===2||Q.zone===3);
+  wardAmb.intensity=z.amb+(on?.28:0);hosp.background.setHex(z.bg);hosp.fog.color.setHex(z.bg);hosp.fog.near=z.fog[0];hosp.fog.far=z.fog[1]+(on?6:0);
+  z.lights.forEach((l,i)=>{const p=wardLights[i];p.position.set(l[0],l[1],l[2]);p.color.setHex(on&&Q.zone===3&&i===2?0xd8f0e8:l[3]);p.intensity=l[4]*(on?1.25:1);});
+}
+/* what is standing about when you arrive */
+function stage(){
+  resetZombie();glimpseT=-1;
+  if(Q.zone===3&&Q.power&&!Q.wzed)wakeZombie();
+  if(Q.zone===4){wz.g.visible=true;wz.g.position.set(160,0,-17.5);wz.g.rotation.y=0;wz.body.rotation.set(0,0,0);wz.body.position.set(0,0,0);wz.torso.rotation.set(0,0,0);wz.neck.rotation.set(0,0,.5);wz.neck.visible=true;wz.neckStump.visible=false;
+    wz.legs.forEach(l=>l.forEach(j=>{j.visible=true;j.rotation.set(0,0,0);}));wz.arms.forEach(a=>a.forEach(j=>{j.visible=true;j.rotation.set(0,0,0);}));wz.stumps.forEach(l=>l.forEach(j=>j.visible=false));}
+}
+function arrive(x,z,face){
+  player.position.set(x,floorY({x,z}),z);player.rotation.y=Math.PI;yaw=face||0;pitch=0;lock=true;wardTold='';lightZone();stage();showObjective();
+}
+function goZone(n,x,z,face,msg){
+  busy=true;letGo();el('fade').style.opacity=1;
+  setTimeout(()=>{Q.zone=n;busy=false;arrive(x===undefined?ZONES[n].at[0]:x,z===undefined?ZONES[n].at[1]:z,face);el('fade').style.opacity=0;if(msg)el('msg').textContent=msg;save();},450);
+}
 function wardObjective(){
-  if(Q.wkey&&!Q.wzed)return '> Something is awake. Stop it';
+  if(Q.zone===1)return Q.torch?'> Go down to reception':'> Too dark. Find a light';
+  if(Q.zone===3)return !Q.power?'> Start the generator':!Q.wzed?'> Something is awake. Stop it':'> Go back up to reception';
+  if(Q.zone===4)return '> Get to the gate';
+  if(Q.zone===2)return !Q.nurse?(Q.seen2?'> Someone is in the security office':'> Find a way out'):!Q.power?'> Restart the generator (basement)':!Q.wzed?'> Finish what is in the basement':'> Leave through the front doors';
   if(!Q.dressed&&(Q.wfile||Q.wkey))return '> Get dressed (locker 12, nurse station)';
   if(Q.wkey)return '> Get out through the EXIT';
   if(Q.wfile)return '> Find a keycard (try Ward 14)';
   return Q.seen2?'> The exit is locked. Search the ward':'> Find a way out';
 }
-let wardTold='';
+let wardTold='',glimpseT=-1,bangIn=3,told2='';
+const tell=(id,msg,sound)=>{if(wardTold!==id){wardTold=id;el('msg').textContent=msg;if(sound)beep(150,.2,.2);}};
+/* newspapers: [x, headline, story] */
+const PAPERS=[[76.55,'BRUM MAIL - DAY 3','MAN FOUND ASLEEP UNDER VIADUCT\n\nDoctors cannot wake a man discovered beneath the Nite Street arches.\n\n"He is not injured. He is simply... not waking."'],
+  [77.45,'BRUM MAIL - DAY 19','HUNDREDS NOW "SLEEPERS"\n\nThose who fall asleep after dark are rising hours later, violent and unaware.\n\nResidents are told: STAY AWAKE. KEEP LIGHTS ON.\n\nThe sun has not risen since Tuesday.']];
+let paperRead=0;
+function nurseTalk(){
+  if(!Q.nurse){page('NURSE AMARA','"Stay there. Don\'t come any closer."\n\n"...Danny? Bed twelve? You\'re AWAKE. Nobody wakes up."',()=>page('NURSE AMARA','"Forty-one days. Everyone who slept after you woke up wrong. All except you."\n\n"The front doors are electric and the power\'s dying. The generator is in the basement."',()=>page('NURSE AMARA','"I\'m not opening this door. Not to you."\n\n"Take the stairs on the left. And Danny... whatever you hear down there, it isn\'t me."',()=>{Q.nurse=1;beep(660,.2,.2);el('msg').textContent='She slides a key under the door: BASEMENT.';save();})));}
+  else if(!Q.power)page('NURSE AMARA','"The basement. Across the room. Please hurry."');
+  else page('NURSE AMARA','"The doors have power. Go. Get the 52 and don\'t stop for anyone."\n\n"If you fall asleep out there... I don\'t think you\'ll wake up as you."');
+}
 function wardQuest(t){
-  const p=player.position,at=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r;
-  fileItem.g.visible=!Q.wfile;cardItem.g.visible=!Q.wkey;clothesItem.g.visible=!Q.dressed;
-  [fileItem,cardItem,clothesItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.06;o.g.rotation.y=t*1.6;});
+  const p=player.position,at=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r,Z=Q.zone;
+  fileItem.g.visible=!Q.wfile;cardItem.g.visible=!Q.wkey;clothesItem.g.visible=!Q.dressed;torchItem.g.visible=!Q.torch;ammoItem.g.visible=Z===3&&Q.power&&!Q.wzed&&guns[0].ammo===0;
+  [fileItem,cardItem,clothesItem,torchItem,ammoItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.06;o.g.rotation.y=t*1.6;});
+  /* the torch follows where you face (or aim) */
+  const a=armed()?yaw+Math.PI:player.rotation.y,dx=Math.sin(a),dz=Math.cos(a);
+  torchLight.intensity=Q.torch&&Z!==4?(Z===0?.35:Z===2?.8:2.1):0;torchLight.position.set(p.x+dx*.3,p.y+1.7,p.z+dz*.3);torchLight.target.position.set(p.x+dx*7,p.y+.9+(armed()?pitch*6:0),p.z+dz*7);
   if(busy)return;
-  if(!Q.wfile&&at(-4.8,-7.4,1.5)){Q.wfile=1;beep(880,.14,.2);save();
-    page('PATIENT FILE - BED 12',"Found unconscious under the Nite Street viaduct.\n\nDays asleep: 41.\n\nHe was the FIRST. Every case since began within a mile of him.\n\nHis clothes are bagged in locker 12.\n\nThe officer guarding him is on Ward 14. He holds the only keycard.\n\nDo NOT let him leave.");}
-  if(!Q.dressed&&at(-4.5,-9.9,.9)){getDressed();return;}
-  if(!Q.wkey&&at(6.1,-14.9,1.4)){Q.wkey=1;guns[0].have=true;arms[0].g.visible=false;ui();wakeZombie();beep(660,.2,.25);groan(.4);save();
-    el('msg').textContent='Keycard, pistol and holster. Tap the weapon button. Something is moving..';}
-  if(at(0,-21.2,1.5)){
-    if(Q.wkey&&Q.wzed&&Q.dressed){leaveWard();return;}
-    const why=!Q.wkey?'Locked. The reader wants a staff keycard.':!Q.wzed?'No time. It is right behind you.':'You can\'t go out in that rain in a gown.';
-    if(!Q.wkey)Q.seen2=1;if(wardTold!==why){wardTold=why;el('msg').textContent=why;beep(150,.2,.2);}
-  }else wardTold='';
+  if(Z===0){
+    if(!Q.wfile&&at(-4.8,-7.4,1.5)){Q.wfile=1;beep(880,.14,.2);save();
+      page('PATIENT FILE - BED 12',"Name: Daniel 'Danny' Cole.\nFound unconscious under the Nite Street viaduct.\nDays asleep: 41.\n\nHe was the FIRST. Every case since began within a mile of him.\n\nHis clothes are bagged in locker 12.\n\nThe officer guarding him is on Ward 14. He holds the only keycard.\n\nDo NOT let him leave.");}
+    if(!Q.dressed&&at(-4.5,-9.9,.9)){getDressed();return;}
+    if(!Q.wkey&&at(6.1,-14.9,1.4)){Q.wkey=1;guns[0].have=true;guns[0].ammo=6;arms[0].g.visible=false;ui();beep(660,.2,.25);save();
+      el('msg').textContent='Keycard, holster and a pistol with 6 rounds. ..What was that?';glimpseT=0;Q.glimpse=1;groan(.35);}
+    if(at(0,-21.2,1.5)){
+      if(Q.wkey&&Q.dressed){goZone(1,40,7,0,'The stairwell is pitch black.');return;}
+      if(!Q.wkey)Q.seen2=1;tell('exit',!Q.wkey?'Locked. The reader wants a staff keycard.':'You can\'t go wandering about in a gown.',1);
+    }else wardTold='';
+  }else if(Z===1){
+    if(!Q.torch&&at(41.6,5.4,1.2)){Q.torch=1;beep(880,.14,.2);el('msg').textContent='A torch. It still works.';save();}
+    if(!Q.wzed){bangIn-=.016;if(bangIn<=0){bangIn=3+Math.random()*4;if(ac){thud(140,.35,.5);thud(120,.35,.45,.3);}if(Q.torch)el('msg').textContent='Something bangs on a door below.';}}
+    if(at(40,-8.4,1.2)){if(Q.torch){goZone(2,86.2,6,Math.PI/2,'Reception. A television is talking to nobody.');return;}tell('dark','You can\'t see the handle. Find a light.',1);}
+    else if(at(40,8.6,.8))tell('up','No going back up there.');else wardTold='';
+  }else if(Z===2){
+    PAPERS.forEach((n,i)=>{if(!(paperRead&(1<<i))&&at(n[0],5.5,.75)){paperRead|=1<<i;page(n[1],n[2]);}});
+    if(at(84.4,-1.8,1.1)){if(told2!=='nurse'){told2='nurse';nurseTalk();}}else if(told2==='nurse'&&!at(84.4,-1.8,2))told2='';
+    if(at(80,-9.3,1.3)){
+      if(Q.power&&Q.wzed){goZone(4,160,5.5,0,'Cold air. Rain. The ambulance light is still turning.');return;}
+      if(!Q.nurse)Q.seen2=1;tell('front',Q.nurse?'Dead. The doors need the generator.':'The doors won\'t budge. A light is on in the security office.',1);
+    }else if(at(72.8,0,1.1)){
+      if(Q.nurse){goZone(3,120,5.6,0,'The basement smells of bleach and diesel.');return;}tell('base','BASEMENT. Locked.',1);
+    }else if(at(87.2,5.8,.9))tell('stairs','Nothing for you upstairs.');else wardTold='';
+  }else if(Z===3){
+    if(!Q.power&&at(120.6,-14.6,1.2)){Q.power=1;beep(90,1,.4);if(ac){thud(200,.6,.6);}lightZone();el('msg').textContent='The generator roars. A drawer slams behind you.';wakeZombie();groan(.45);save();}
+    if(ammoItem.g.visible&&at(117.4,-13,1.1)){guns[0].ammo=6;reloading=0;ui();beep(660,.12,.2);el('msg').textContent='Six more rounds.';}
+    if(at(120,7.2,1)){if(!Q.power||Q.wzed){goZone(2,74.5,0,-Math.PI/2);return;}tell('stuck','The door has jammed. Deal with it first.',1);}else wardTold='';
+  }else if(Z===4){
+    if(wz.g.visible&&p.z<-7){wz.g.visible=false;beep(70,.6,.25);el('msg').textContent='You blink. The figure across the road is gone.';}
+    if(at(160,-13.2,1.7)){leaveWard();return;}
+  }
 }
 function wardAnim(t){wardAnims.forEach(a=>a(t));}
-/* the first one: slow, but it comes straight for you, through doorways */
+/* the first one: slow, but it comes straight for you */
 function updateWard(t,dt){
   const z=wz,q=z.g.position,p=player.position;
+  if(Q.zone===0){
+    if(glimpseT>=0){glimpseT+=dt;const k=glimpseT/3.4;z.g.visible=k<1;q.set(-1.2+k*.4,0,-11-k*10);z.g.rotation.y=Math.PI;const s=Math.sin(t*5);z.legs[0][0].rotation.x=-s*.4;z.legs[1][0].rotation.x=s*.25;z.torso.rotation.set(.35,0,s*.08);z.neck.rotation.set(0,0,.4);z.arms.forEach(a=>a[0].rotation.x=-.2);
+      if(k>=1)glimpseT=-1;}return;}
+  if(Q.zone!==3)return;
   if(!z.alive){if(z.g.visible){z.fall+=dt;if(z.pool&&z.fall<4)z.pool.scale.setScalar(.3+Math.max(0,z.fall-.5)*.5);const k=Math.min(1,z.fall/.7);z.body.rotation.x=z.crawl?1.56:-k*k*1.5;z.body.position.y=z.crawl?.08:k*.12;}
-    if(Q.wkey&&!Q.wzed&&z.g.visible){Q.wzed=1;el('msg').textContent='It stops moving. It was wearing a wristband like yours.';save();}return;}
+    if(Q.power&&!Q.wzed&&z.g.visible){Q.wzed=1;el('msg').textContent='It stops moving. It was wearing a wristband like yours.';save();}return;}
   if(dead||busy)return;
-  const zone=a=>a.x<-2?'n':a.x>2?'w':a.z>0?'bed':'hall',doors={n:[-2,-8,1,0],w:[2,-16,-1,0],bed:[0,0,0,-1]};
-  const zq=zone(q),zp=zone(p);let aim=p;
-  if(zq!==zp){const key=zq!=='hall'?zq:zp,d=doors[key],lined=d[3]?Math.abs(q.x-d[0])<.3:Math.abs(q.z-d[1])<.3,out=zq!=='hall',k=(out?1:-1)*(lined?1.2:-.9);
-    aim={x:d[0]+d[2]*k,z:d[1]+d[3]*k};}
+  /* keep to the middle of the corridor until level with you */
+  const aim=(p.x<117.8&&q.x>117.8)?{x:118,z:-1.2}:(q.x<118&&p.x>118)?{x:119,z:-1.2}:p;
   const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)||1,ax=aim.x-q.x,az=aim.z-q.z,ad=Math.hypot(ax,az)||1;
   z.hurtT-=dt;z.cool-=dt;
   const turn=Math.atan2(ax,az)-z.g.rotation.y;z.g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*3);
