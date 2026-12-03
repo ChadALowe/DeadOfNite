@@ -1240,7 +1240,21 @@ const flash=mesh(new THREE.IcosahedronGeometry(.13,0),glow({color:0xffe28a,trans
 const gownTex=tex(64,64,g=>{box2(g,'#a9c4d6',0,0,64,64);for(let y=3;y<64;y+=8)for(let x=(y%16)/2;x<64;x+=8){box2(g,'#6d8fae',x,y,2,2);box2(g,'#8aa8c2',x+1,y+2,1,1);}for(let x=5;x<64;x+=13)box2(g,'#93b0c6',x,0,2,64);
   box2(g,'#5d7c9a',0,0,2,64);box2(g,'#5d7c9a',62,0,2,64);[10,30].forEach(y=>{box2(g,'#eef4f8',0,y,6,2);box2(g,'#eef4f8',58,y,6,2);});box2(g,'#7d9cb8',26,0,12,3);});
 const gownM=lit({map:gownTex,side:THREE.DoubleSide}),sockM=lit({color:0x6a7480});
-const skirt=loft([[.1,.185,.13],[-.1,.225,.16],[-.3,.235,.17],[-.45,.25,.18]],gownM,hips,0,0,0,10);skirt.visible=false;
+/* like a loft, but split down the back: each ring is [y, half width, half depth, z offset, half-gap angle] */
+function openLoft(rings,mat,parent){
+  const seg=12,pos=[],uv=[],idx=[],top=rings[0][0],h=top-rings[rings.length-1][0];
+  rings.forEach(r=>{for(let j=0;j<=seg;j++){const a=-Math.PI+r[4]+j/seg*(Math.PI*2-r[4]*2);pos.push(Math.sin(a)*r[1],r[0],Math.cos(a)*r[2]+(r[3]||0));uv.push(j/seg,1-(top-r[0])/h);}});
+  for(let i=0;i<rings.length-1;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  return mesh(g,mat,0,0,0,parent);}
+const tie=lit({color:0xeef4f8,emissive:0x20242a});
+const gownParts=[
+  openLoft([[.69,.08,.08,0,.05],[.62,.232,.12,0,.12],[.52,.302,.152,0,.2],[.38,.272,.172,.01,.28],[.18,.197,.132,0,.34],[-.03,.212,.147,0,.45]],gownM,chest),
+  openLoft([[.07,.212,.147,0,.45],[-.1,.235,.175,0,.68],[-.3,.24,.175,0,.6],[-.45,.252,.182,0,.52]],gownM,hips),
+  box(.12,.022,.012,tie,0,.6,-.122,chest),box(.2,.022,.012,tie,0,.06,-.14,chest)];
+/* and what the gap shows: a bare backside */
+[-.072,.072].forEach(x=>{const c=mesh(new THREE.SphereGeometry(.084,10,8),skin,x,-.085,-.083,hips);c.scale.set(1,1.18,.95);gownParts.push(c);});
+gownParts.forEach(m=>m.visible=false);
 const band=box(.095,.045,.095,lit({color:0xf4f6fa,emissive:0x303038}),0,-.24,0,armR[1]);band.visible=false;
 /* the duty belt and holster, and where each gun rides when it is not in your hands */
 const gear=new THREE.Group();gear.visible=false;hips.add(gear);
@@ -1258,12 +1272,11 @@ const wardrobe=(()=>{
   const mine=meshes(player),theirs=meshes(ghost);
   const under=(o,p)=>o.parent===p;
   mine.forEach((o,i)=>{const m=o.material;let g=null;
-    if(m===jacket)g=gownM;
+    if(m===jacket||m===trousers)g=skin;
     else if(m===sleeve)g=under(o,armL[0])||under(o,armR[0])?gownM:skin;
-    else if(m===trousers)g=under(o,hips)||under(o,legL[0])||under(o,legR[0])?gownM:skin;
     else if(m===boot)g=sockM;
     if(g)list.push([o,theirs[i],m,g]);
-    if(o===skirt||o===band)list.push([o,theirs[i],null,null]);
+    if(o===band||gownParts.includes(o))list.push([o,theirs[i],null,null]);
     if(m===pouch)list.push([o,theirs[i],'hide',null]);});
   return list;})();
 function dress(clothed){wardrobe.forEach(([a,b,worn,gown])=>[a,b].forEach(o=>{
