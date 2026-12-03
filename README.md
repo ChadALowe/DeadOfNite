@@ -19,3 +19,8 @@ Open `index.html` in a browser. It needs an internet connection to load Three.js
 | Switch shoulder | SIDE | V |
 
 All textures, models and sounds are generated in code.
+
+## Getting out
+
+Check the Bus 52 stop, find the fuse box key, take a fuse from the box in the back alley, find a bus token,
+then call the bus and survive until it arrives. Progress is saved in your browser.

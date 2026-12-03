@@ -10,7 +10,7 @@ canvas#v{display:block;width:100%;height:100%;image-rendering:pixelated;touch-ac
 #hud{position:fixed;left:12px;top:12px;color:#fff;font-size:15px;font-weight:bold;text-shadow:2px 2px 0 #000;pointer-events:none}
 #joy{position:fixed;left:22px;bottom:34px;width:120px;height:120px;border-radius:50%;border:3px solid #fff7;background:#0006;touch-action:none}
 #knob{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#2dffb0cc;pointer-events:none}
-#msg{position:fixed;left:0;right:0;top:56px;text-align:center;color:#bfffd6;font-size:13px;text-shadow:2px 2px 0 #000;pointer-events:none;padding:0 10px}
+#msg{position:fixed;left:0;right:0;top:80px;text-align:center;color:#bfffd6;font-size:13px;text-shadow:2px 2px 0 #000;pointer-events:none;padding:0 10px}
 #pauseBtn{position:fixed;right:10px;top:8px;width:42px;height:42px;border:3px solid #fff8;border-radius:8px;background:#0007;color:#fff;font:bold 15px monospace;padding:0;touch-action:none;z-index:5}
 .screen{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:16px;box-sizing:border-box;overflow:auto}
 .screen.show{display:flex}
@@ -21,12 +21,15 @@ canvas#v{display:block;width:100%;height:100%;image-rendering:pixelated;touch-ac
 .m:active,.m:focus-visible{border-color:#ffd23a;color:#ffd23a;outline:none}
 .small{font-size:12px;color:#9fa6e0}
 #fps{position:fixed;left:12px;bottom:6px;color:#7dffb8;font:bold 12px monospace;pointer-events:none;display:none;z-index:11}
-body.menu #hud,body.menu #msg,body.menu #joy,body.menu #fire,body.menu #side,body.menu #reload,body.menu #weap,body.menu #slots,body.menu #cross,body.menu #ammo,body.menu #bar,body.menu #pauseBtn,body.menu #hurt{visibility:hidden}
+#obj{position:fixed;left:12px;top:50px;right:12px;color:#fff27a;font:bold 12px monospace;text-shadow:2px 2px 0 #000;pointer-events:none}
+#win{background:#05031ee6}
+body.menu #obj,body.menu #hud,body.menu #msg,body.menu #joy,body.menu #fire,body.menu #side,body.menu #reload,body.menu #weap,body.menu #slots,body.menu #cross,body.menu #ammo,body.menu #bar,body.menu #pauseBtn,body.menu #hurt{visibility:hidden}
 </style>
 </head>
 <body>
 <canvas id="v"></canvas>
-<button id="pauseBtn" aria-label="Pause">II</button><div id="fps"></div>
+<button id="pauseBtn" aria-label="Pause">II</button><div id="fps"></div><div id="obj"></div>
+<div class="screen" id="win"><div style="font:bold 30px monospace;color:#ffe14a">YOU ESCAPED</div><div id="stats" style="font:14px monospace;line-height:1.8;white-space:pre"></div><button class="m" id="stay">KEEP EXPLORING</button><button class="m" id="again">NEW GAME</button></div>
 <div class="screen" id="title"><canvas id="logo" width="160" height="92" aria-label="Dead of Nite"></canvas><button class="m" id="start">START</button><button class="m" id="newGame" style="display:none">NEW GAME</button><button class="m" id="titleSet">SETTINGS</button><div class="small">Best with sound on</div></div>
 <div class="screen" id="pause"><div style="font:bold 28px monospace" id="pauseHead">PAUSED</div><button class="m" id="resume">RESUME</button><button class="m" id="optSound"></button><button class="m" id="optLook"></button><button class="m" id="optFps"></button><button class="m" id="quit">TITLE SCREEN</button></div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s"></div>
@@ -442,15 +445,17 @@ box(27.4,1.5,.8,hedge,-56.5,.75,-15);box(.8,1.5,15.6,lit({color:0x193c2a}),-69.8
   for(let k=0;k<2;k++)plane(t[2]/2,t[2],treeMat,t[0],t[2]/2,t[1]).rotation.y=k*Math.PI/2;});
 window.parkAnim=t=>{swings.forEach((g,i)=>g.rotation.x=Math.sin(t*1.5+i*1.9)*(i===1?.42:.14));seesaw.rotation.z=Math.sin(t*.8)*.2;round.rotation.y=t*.45;};
 }
-const GAPS=[[10.5,13.6],[-13.05,-11.85]];
+/* behind the street you can stand anywhere that is not inside a building: [left, right, back wall] */
+const BLOCKS=[[-41.5,-34.5,-5.4],[-33.5,-24.5,-5],[-24.5,-22.5,-5.4],[-22.5,-13.5,-5],[-11.5,-6.5,-6],[-5,5,-5],[14,24,-5],[25.5,28.5,-5.4],[33,41,-5.4]];
+/* spaces between buildings: [left, right, the line zombies walk through]. The first three are wide enough for them to choose. */
+const GAPS=[[5.35,13.65,12],[-13.15,-11.85,-12.45],[28.85,32.65,30.75],[-6.15,-5.35,-5.75],[24.35,25.15,24.75]];
 const inGap=x=>GAPS.find(g=>x>=g[0]&&x<=g[1]);
 function walkable(x,z){
   if(x<-68||x>68||z>31)return false;
   if(z>=-.2)return true;
   if(x>-69&&x<-43.9)return z>=-13.8;
-  if(inGap(x)&&z>=-9.7)return true;
-  const front=x>-11.9&&x<-6.1?-6.35:-5.45;
-  return x>-33.7&&x<33.7&&z>=-9.7&&z<=front;
+  if(x<-33.7||x>33.7||z<-9.7)return false;
+  return !BLOCKS.some(b=>x>b[0]-.35&&x<b[1]+.35&&z>b[2]-.45);
 }
 /* slide along walls instead of stopping dead */
 function keepIn(p,ox,oz){if(walkable(p.x,p.z))return;if(walkable(p.x,oz))p.z=oz;else if(walkable(ox,p.z))p.x=ox;else{p.x=ox;p.z=oz;}}
@@ -459,9 +464,9 @@ const behind=(x,z)=>z<-.2&&!(x<-43&&x>-69);
 function goal(q,p){
   const zone=a=>!behind(a.x,a.z)?'street':a.z<-5.4?'alley':'gap';
   const zq=zone(q),zp=zone(p);if(zq===zp)return p;
-  const mid=g=>(g[0]+g[1])/2;
-  const g=(zq==='gap'&&inGap(q.x))||(zp==='gap'&&inGap(p.x))||GAPS.reduce((a,b)=>Math.abs(mid(a)-p.x)<Math.abs(mid(b)-p.x)?a:b);
-  const x=mid(g),lined=Math.abs(q.x-x)<.5;
+  const mid=g=>g[2];
+  const g=(zq==='gap'&&inGap(q.x))||(zp==='gap'&&inGap(p.x))||GAPS.slice(0,3).reduce((a,b)=>Math.abs(mid(a)-p.x)<Math.abs(mid(b)-p.x)?a:b);
+  const x=mid(g),lined=Math.abs(q.x-x)<.3;
   if(zq==='street')return lined?{x,z:-7.5}:{x,z:.4};
   if(zq==='gap')return {x,z:zp==='alley'?-7.5:1};
   return lined?{x,z:1}:{x,z:-7.5};
@@ -1071,7 +1076,7 @@ function damage(n){
 let deadAt=0;
 el('dead').addEventListener('pointerdown',()=>{
   if(performance.now()-deadAt<700)return;
-  closeWheel();health=100;dead=false;busy=false;lock=true;el('dead').style.display='none';
+  closeWheel();cancelBus();health=100;dead=false;busy=false;lock=true;el('dead').style.display='none';
   splats.forEach(m=>m.visible=false);debris.splice(0).forEach(d=>scene.remove(d.part));
   zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=3+k*1.6;});
   player.position.set(0,0,5);camX=0;camZ=5;yaw=0;pitch=0;guns.forEach(g=>g.ammo=g.mag);reloading=0;ui();
@@ -1268,7 +1273,7 @@ function holdWeapon(){
   reach(m>0?armR:armL,fore,new THREE.Vector3(.8*m,-1,0));
 }
 /* solid things: x, z, radius */
-const solids=[[-2.7,3.4,.65],[3.2,2,.45],[3.9,.6,.25],[7.4,-9,.8],[8.6,-9,.8],[-18.6,-9,.8],[-17.4,-9,.8],[-30,-5.9,.5],[1.8,-9.3,.6],[18,-9.2,.7],[25,-9.3,.45],[-20.2,13,1.1],[-19,13,1.1],[-17.8,13,1.1],
+const solids=[[6,-1,.7],[7.5,-.95,.7],[9,-1,.7],[-2.7,3.4,.65],[3.2,2,.45],[3.9,.6,.25],[7.4,-9,.8],[8.6,-9,.8],[-18.6,-9,.8],[-17.4,-9,.8],[-30,-5.9,.5],[1.8,-9.3,.6],[18,-9.2,.7],[25,-9.3,.45],[-20.2,13,1.1],[-19,13,1.1],[-17.8,13,1.1],
   ...[-34,-23,-10,11,26,36].map(x=>[x,6.4,.15]),[-21,-.2,.5],[-20,-.2,.5],[-25.6,-.2,.5],[14.8,-.2,.45],[23.2,-.2,.45],[-1.9,-.2,.7],[47.5,3.2,.25],[54.5,3.2,.25],[48.5,3.2,.5],[49.5,3.2,.5],[52.5,3.2,.5],[53.5,3.2,.5],[50.7,5,.8],[52,5,.8],[53.4,5,.8],[42.4,-.2,.5],[46.7,-.35,.3],[47.3,-.55,.3],[58.6,-.4,.7],[56.6,5.4,.3],[41.9,5.6,.15],[54.9,4.1,.3],[-56,-12,2.15],[-62,-10,.9],[-60.2,-10,.6],[-50,-3,.5],[-61.5,-6.6,1.2],[-47,-6.8,.4],[-52.5,-9.5,.2],[-48.5,-9.5,.2],[-59.5,-7.4,.8],[-52.5,-4,.8],[-60,-12.5,.8],[-54,-3.8,.15],[-58,-9.4,.15],[-46,-11,.15],[-67,-8,.15],[-53.8,-1,.28],[-59.5,-1,.9],[-52.4,-1,.9],[-57.6,.5,.25],[-54.4,.5,.25],[29,.9,.1],[33,.9,.1],[29,2.3,.1],[33,2.3,.1],[30,1.2,.35],[31,1.2,.35],[32,1.2,.35]];
 let prev=0,gait=0,run=0,lock=false,heldYaw=null;
 function walk(t){
@@ -1395,7 +1400,7 @@ let settingsFrom='play';
 function setMode(m){
   if(mode==='play'&&m!=='play'&&started){save();continueButtons();}
   mode=m;letGo();document.body.classList.toggle('menu',m!=='play');
-  el('title').classList.toggle('show',m==='title');el('pause').classList.toggle('show',m==='pause');
+  el('title').classList.toggle('show',m==='title');el('pause').classList.toggle('show',m==='pause');el('win').classList.toggle('show',m==='win');
   if(ac&&m==='pause'&&amb)amb.wash.g.gain.value=0;
 }
 function startGame(){camX=player.position.x;camZ=player.position.z;started=true;setMode('play');}
@@ -1453,11 +1458,108 @@ el('newGame').onclick=()=>{
 addEventListener('pagehide',()=>{if(started)save();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save();});
 
+/* ---------- the way out: key -> fuse, plus a token, then call Bus 52 and survive until it arrives ---------- */
+const Q={seen:0,key:0,fuse:0,token:0,done:0,time:0};
+const BUS_WAIT=45;
+let countdown=0,busT=-1,told='',busClear=false;
+const amber=()=>glow({color:0xfff27a});
+function beacon(g,y){const a=mesh(new THREE.ConeGeometry(.2,.45,4),amber(),0,y,0,g);a.rotation.x=Math.PI;return a;}
+function thing(x,y,z,sc,build){const g=new THREE.Group();g.position.set(x,y,z);sc.add(g);build(g);return {g,a:beacon(g,.9),y};}
+function halo2(g){mesh(new THREE.SphereGeometry(.45,10,8),glow({color:0xfff27a,transparent:true,opacity:.2,depthWrite:false}),0,0,0,g);}
+const keyItem=thing(-2.5,1,.2,inside,g=>{const m=amber();mesh(new THREE.TorusGeometry(.11,.035,5,8),m,0,.16,0,g);box(.06,.32,.05,m,0,-.08,0,g);box(.13,.05,.05,m,.07,-.2,0,g);box(.1,.05,.05,m,.06,-.1,0,g);halo2(g);});
+const tokenItem=thing(-65,1,-5,scene,g=>{const c=mesh(new THREE.CylinderGeometry(.2,.2,.05,10),amber(),0,0,0,g);c.rotation.x=Math.PI/2;mesh(new THREE.CylinderGeometry(.09,.09,.07,5),lit({color:0x8a6a10}),0,0,0,g).rotation.x=Math.PI/2;halo2(g);});
+const label=(w,h,txt,bg,fg,g,x,y,z)=>plane(w,h,glow({map:tex(64,24,c=>{box2(c,bg,0,0,64,24);text(c,txt,32,13,14,fg,60);})}),x,y,z,g);
+const meterBox=thing(-8,1.4,-9.95,scene,g=>{box(.8,1,.22,lit({color:0x767c92,emissive:0x15161f}),0,0,0,g);label(.6,.22,'FUSES','#ffd23a','#17132c',g,0,.2,.13);box(.1,.2,.06,lit({color:0x22243a}),.26,-.15,.13,g);});
+const callBox=thing(34,1.3,2,scene,g=>{box(.14,1.3,.14,lit({color:0x6a6f8c}),0,-.65,0,g);box(.55,.7,.28,lit({color:0xc23a2e,emissive:0x2a0806}),0,.2,0,g);label(.48,.2,'CALL BUS','#fff','#8f1f2a',g,0,.36,.15);label(.48,.2,'CALL BUS','#fff','#8f1f2a',g,0,.36,-.15).rotation.y=Math.PI;});
+solids.push([34,2,.25]);
+/* the bus itself */
+const bus=new THREE.Group();scene.add(bus);
+(function(){
+  const side=glow({color:0xd8d8e6,map:tex(256,80,c=>{box2(c,'#e8dfc8',0,0,256,80);box2(c,'#1d4f8f',0,50,256,16);box2(c,'#c23a2e',0,66,256,4);
+    for(let i=0;i<7;i++){box2(c,'#26304f',8+i*35,12,29,30);box2(c,'#ffe9a8',10+i*35,14,25,26);}box2(c,'#26304f',113,12,30,66);box2(c,'#fff4c8',116,15,11,60);box2(c,'#fff4c8',129,15,11,60);text(c,'52  DOWNTOWN',60,58,11,'#fff',100);})});
+  const shell=lit({color:0xd8cfba,emissive:0x1c1a14});
+  box(7.2,2.3,2.3,shell,0,1.55,0,bus);
+  const near=plane(7.2,2.25,side,0,1.55,-1.16,bus);near.rotation.y=Math.PI;plane(7.2,2.25,side,0,1.55,1.16,bus);
+  label(1.5,.45,'BUS 52','#111','#ffb830',bus,-3.62,2.3,0).rotation.y=-Math.PI/2;
+  const dark=lit({color:0x14121f});
+  [-2.4,2.4].forEach(x=>[-1.1,1.1].forEach(z=>{const w=mesh(new THREE.CylinderGeometry(.45,.45,.3,10),dark,x,.45,z,bus);w.rotation.x=Math.PI/2;}));
+  [-.7,.7].forEach(z=>box(.05,.2,.35,glow({color:0xfff6c0}),-3.63,.75,z,bus));
+  [-.8,.8].forEach(z=>box(.05,.2,.3,glow({color:0xff3a3a}),3.63,.8,z,bus));
+})();
+const busGhost=bus.clone();mirror.add(busGhost);
+const busSolids=[-2.6,-1.3,0,1.3,2.6].map(x=>[31+x,9.4,1.15]);
+function parkBus(on){busSolids.forEach(o=>{const i=solids.indexOf(o);if(on&&i<0)solids.push(o);if(!on&&i>=0)solids.splice(i,1);});}
+function placeBus(x){bus.position.set(x,-.2,9.4);bus.visible=busGhost.visible=x!==null;if(x!==null)busGhost.position.copy(bus.position);}
+placeBus(null);
+const near=(x,z,r)=>!indoors&&Math.hypot(player.position.x-x,player.position.z-z)<r;
+const say=m=>{el('msg').textContent=m;};
+/* each spot speaks once per visit, not every frame */
+function once(id,msg){if(told!==id){told=id;say(msg);}}
+function objective(){
+  if(countdown>0)return countdown>6?'SURVIVE! Bus 52 in 0:'+String(Math.ceil(countdown)).padStart(2,'0'):'Bus 52 is pulling in!';
+  if(busT>=0)return 'Get on the bus!';
+  if(Q.done)return 'You made it out. The town is yours.';
+  if(!Q.seen)return '> Check the Bus 52 stop';
+  const todo=[];
+  if(!Q.fuse)todo.push(Q.key?'Open the fuse box in the back alley':'Find the fuse box key (try the laundromat)');
+  if(!Q.token)todo.push('Find a bus token (Willow Park)');
+  return '> '+(todo.length?todo.join('\n> '):'Fix the call box at the bus stop');
+}
+function showObjective(){const t=objective(),o=el('obj');if(o.textContent!==t){o.textContent=t;o.style.whiteSpace='pre-line';el('msg').style.top=(66+14*t.split('\n').length)+'px';}}
+function got1(msg){beep(880,.14,.2);say(msg);save();}
+function quest(dt,t){
+  if(!Q.done)Q.time+=dt;
+  keyItem.g.visible=!Q.key&&!Q.fuse;tokenItem.g.visible=!Q.token;
+  meterBox.a.visible=!!Q.key&&!Q.fuse;callBox.a.visible=!Q.done&&!countdown&&busT<0&&(!Q.seen||!!(Q.fuse&&Q.token));
+  [keyItem,tokenItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.08;o.g.rotation.y=t*1.6;});
+  [meterBox,callBox].forEach(o=>{o.a.position.y=.9+Math.sin(t*4)*.08;o.a.rotation.y=t*2;});
+  const p=player.position;
+  if(keyItem.g.visible&&indoors&&Math.hypot(p.x+2.5,p.z-.2)<1.1){Q.key=1;got1('Got a small key. The tag says FUSE BOX - ALLEY.');}
+  if(tokenItem.g.visible&&near(-65,-5,1.1)){Q.token=1;got1('Got a bus token.');}
+  if(near(-8,-9.3,1.1)&&!Q.fuse){
+    if(Q.key){Q.fuse=1;got1('The box creaks open. You take a good fuse.');}else once('meter','A locked fuse box. There must be a key.');
+  }else if(near(33.4,2.1,1.4)&&!Q.done&&!countdown&&busT<0){
+    if(!Q.seen){Q.seen=1;got1('"CALL BOX BROKEN. Needs a fuse. Token riders only."');told='call';}
+    else if(!(Q.fuse&&Q.token))once('call',!Q.fuse&&!Q.token?'The call box is dead. You need a fuse and a token.':!Q.fuse?'The call box needs a fuse.':'You need a bus token.');
+    else if(!guns.some(g=>g.have))once('call','Better find a weapon before making noise.');
+    else{countdown=BUS_WAIT;zombies.forEach((z,k)=>{if(!z.alive)z.wait=.5+k*.7;});beep(660,.5,.3);say('The call goes through. They heard it too..');}
+  }else if(!near(-8,-9.3,2)&&!near(33.4,2.1,2.4))told='';
+  if(countdown>0&&!indoors){
+    countdown-=dt;
+    zombies.forEach(z=>{if(!z.alive&&!z.g.visible)z.wait=Math.min(z.wait,1.5);});
+    if(countdown<=6&&busT<0){busT=0;beep(180,.7,.3);}
+    if(countdown<=0)countdown=0;
+  }
+  if(busT>=0&&!indoors){
+    busT+=dt;const k=Math.max(0,1-busT/6);placeBus(31+k*k*55);
+    if(k===0){
+      if(!solids.includes(busSolids[0])){parkBus(true);beep(300,.2,.2);say('Bus 52 is here. Get to the door!');}
+      if(Math.abs(p.x-31)<1.7&&p.z>6.4&&p.z<8.4)escape();
+    }
+  }
+  /* the bus turns see-through when it is between the camera and you */
+  const block=bus.visible&&!indoors&&p.z<8.2&&cam.position.z>8&&Math.abs(cam.position.x-bus.position.x)<7;
+  if(block!==busClear){busClear=block;bus.traverse(o=>{if(o.isMesh){o.material.transparent=block;o.material.opacity=block?.28:1;o.material.depthWrite=!block;o.material.needsUpdate=true;}});}
+  showObjective();
+}
+function escape(){
+  Q.done=1;busT=-1;countdown=0;parkBus(false);placeBus(null);
+  const m=Math.floor(Q.time/60),sec=String(Math.floor(Q.time%60)).padStart(2,'0');
+  el('stats').textContent='TIME    '+m+':'+sec+'\nKILLS   '+kills+'\nDRINKS  '+got+' / '+items.length;
+  player.position.set(31,0,4);camX=31;camZ=4;yaw=0;save();setMode('win');
+}
+function cancelBus(){countdown=0;busT=-1;told='';parkBus(false);placeBus(null);}
+el('stay').onclick=()=>{say('Bus 52 drives off without you.');setMode('play');};
+el('again').onclick=()=>{wiping=true;try{localStorage.removeItem(SAVE);}catch(e){}location.reload();};
+questSave=()=>Object.assign({},Q,{time:Math.round(Q.time)});
+questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);showObjective();};
+showObjective();
+
 let lastMs=0,frames=0,fpsFrom=0;
 function frame(ms){
   const t=ms/1000,dt=Math.min(.05,t-lastMs);lastMs=t;
   frames++;if(t-fpsFrom>=.5){el('fps').textContent=Math.round(frames/(t-fpsFrom))+' FPS';frames=0;fpsFrom=t;}
-  if(mode==='play'){walk(t);saveIn-=dt;if(saveIn<=0){saveIn=2;save();}}else if(mode==='title'&&!indoors)titleCamera(t);
+  if(mode==='play'){walk(t);quest(dt,t);saveIn-=dt;if(saveIn<=0){saveIn=2;save();}}else if(mode==='title'&&!indoors)titleCamera(t);
   ambience(dt,mode==='play');
   items.forEach((i,k)=>{i.g.position.y=i.y+Math.sin(t*2+k)*.1;i.c.rotation.y=t*1.8;i.a.position.y=1.05+Math.sin(t*4+k)*.1;i.a.rotation.y=t*2;});
   const r=(t*.9)%14;rat.position.set(r<7?-4+r:3-(r-7),0,2.1);rat.rotation.y=r<7?0:Math.PI;
