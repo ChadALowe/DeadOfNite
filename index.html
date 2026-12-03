@@ -882,12 +882,13 @@ function switchShoulder(){shoulderSide*=-1;beep(340,.05,.1);}
 function reload(){if(!armed()||reloading>0||guns[cur].ammo===guns[cur].mag)return;reloading=guns[cur].reload;beep(220,.08,.15);ui();}
 
 /* sound is synthesised, and starts on the first touch */
-let ac=null,noiseBuf=null;
+let ac=null,noiseBuf=null,master=null,volume=1;
 function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();noiseBuf=ac.createBuffer(1,ac.sampleRate*.4,ac.sampleRate);
-  const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}catch(e){ac=null;}}
+  const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  master=ac.createGain();master.gain.value=volume;master.connect(ac.destination);ambienceStart();}catch(e){ac=null;}}
   if(ac&&ac.state==='suspended')ac.resume();}
-function bang(vol,tone){if(!ac)return;const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noiseBuf;f.type='lowpass';f.frequency.value=tone*3;g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ac.destination);src.start();}
-function beep(freq,len,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=freq;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+len);}
+function bang(vol,tone){if(!ac)return;const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noiseBuf;f.type='lowpass';f.frequency.value=tone*3;g.gain.value=vol;src.connect(f);f.connect(g);g.connect(master);src.start();}
+function beep(freq,len,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=freq;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g);g.connect(master);o.start();o.stop(ac.currentTime+len);}
 addEventListener('pointerdown',audio);addEventListener('keydown',audio);
 
 /* things to pick up */
@@ -1026,7 +1027,7 @@ const zombies=Array.from({length:6},(_,k)=>makeZombie(k));
 let health=100,kills=0,sinceHurt=99,hurtFlash=0,groanT=2,dead=false;
 function groan(v){if(!ac)return;const o=ac.createOscillator(),gn=ac.createGain(),f=ac.createBiquadFilter(),n=ac.currentTime,base=70+Math.random()*50;
   o.type='sawtooth';o.frequency.setValueAtTime(base,n);o.frequency.linearRampToValueAtTime(base*.65,n+.8);f.type='lowpass';f.frequency.value=480;
-  gn.gain.setValueAtTime(.001,n);gn.gain.linearRampToValueAtTime(v,n+.2);gn.gain.exponentialRampToValueAtTime(.001,n+.9);o.connect(f);f.connect(gn);gn.connect(ac.destination);o.start();o.stop(n+.95);}
+  gn.gain.setValueAtTime(.001,n);gn.gain.linearRampToValueAtTime(v,n+.2);gn.gain.exponentialRampToValueAtTime(.001,n+.9);o.connect(f);f.connect(gn);gn.connect(master);o.start();o.stop(n+.95);}
 function spawn(z){
   const p=player.position;
   for(let i=0;i<12;i++){const x=p.x+(Math.random()<.5?-1:1)*(11+Math.random()*10),zz=1+Math.random()*(Math.random()<.75?13:28);
@@ -1318,6 +1319,40 @@ function walk(t){
   cam.lookAt(camX-Math.sin(yaw)*1.5,2.2,camZ-Math.cos(yaw)*1.5);
 }
 
+/* ---------- ambience: rain, night drone, thunder, neon buzz, washers, footsteps (all synthesised) ---------- */
+let amb=null,lastFoot=0,thunderIn=18;
+const neonSpots=[[0,0],[-18,0],[-29,0],[19,0],[50,3],[-17,33]];
+function loopNoise(seconds){const b=ac.createBuffer(1,ac.sampleRate*seconds,ac.sampleRate),d=b.getChannelData(0);let low=0;
+  for(let i=0;i<d.length;i++){const w=Math.random()*2-1;low=(low+.04*w)/1.04;d[i]=w*.35+low*2.2+(Math.random()<.0006?(Math.random()-.5)*2:0);}
+  const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.start();return s;}
+function channel(source,type,freq,level){const f=ac.createBiquadFilter(),g=ac.createGain();f.type=type;f.frequency.value=freq;g.gain.value=level;source.connect(f);f.connect(g);g.connect(master);return {f,g};}
+function tone(type,freq){const o=ac.createOscillator();o.type=type;o.frequency.value=freq;o.start();return o;}
+function ambienceStart(){
+  const rain=channel(loopNoise(3),'lowpass',3800,.09);
+  const droneMix=ac.createGain();tone('sine',55).connect(droneMix);tone('sine',55.7).connect(droneMix);tone('triangle',82.6).connect(droneMix);
+  const drone=channel(droneMix,'lowpass',200,.025);
+  const buzz=channel(tone('sawtooth',100),'bandpass',1900,0);
+  const washMix=loopNoise(2),wash=channel(washMix,'lowpass',170,0);
+  amb={rain,drone,buzz,wash};
+}
+function thud(freq,len,vol,delay){const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+(delay||0);
+  src.buffer=noiseBuf;f.type='lowpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);src.connect(f);f.connect(g);g.connect(master);src.start(t);}
+function thunder(){const s=loopNoise(3),c=channel(s,'lowpass',130,.001),t=ac.currentTime,g=c.g.gain;
+  g.setValueAtTime(.001,t);g.exponentialRampToValueAtTime(.5,t+.25);g.exponentialRampToValueAtTime(.12,t+1.1);g.exponentialRampToValueAtTime(.3,t+1.5);g.exponentialRampToValueAtTime(.001,t+5);s.stop(t+5.1);}
+function ambience(dt,playing){
+  if(!amb)return;
+  const t=ac.currentTime,p=player.position;
+  amb.rain.f.frequency.setTargetAtTime(indoors?650:3800,t,.2);amb.rain.g.gain.setTargetAtTime(indoors?.07:.09,t,.2);
+  let near=0;if(!indoors)neonSpots.forEach(n=>near=Math.max(near,1-Math.hypot(p.x-n[0],p.z-n[1])/7));
+  amb.buzz.g.gain.setTargetAtTime(near*(Math.random()<.04?.002:.018),t,.04);
+  amb.wash.g.gain.setTargetAtTime(indoors?.11+Math.sin(t*10)*.05:0,t,.1);
+  if(!playing)return;
+  thunderIn-=dt;if(thunderIn<=0){thunderIn=25+Math.random()*45;if(!indoors)thunder();}
+  const foot=Math.floor(step/Math.PI);
+  if(foot!==lastFoot&&gait>.3){const wet=!indoors;thud(wet?900:500,.09,.16+run*.12);if(wet)thud(3200,.07,.05,.015);}
+  lastFoot=foot;
+}
+
 let dist=14;
 function resize(){
   const a=innerWidth/innerHeight;
@@ -1327,8 +1362,9 @@ function resize(){
 }
 addEventListener('resize',resize);resize();
 
+let lastMs=0;
 function frame(ms){
-  const t=ms/1000;walk(t);
+  const t=ms/1000,dt=Math.min(.05,t-lastMs);lastMs=t;walk(t);ambience(dt,true);
   items.forEach((i,k)=>{i.g.position.y=i.y+Math.sin(t*2+k)*.1;i.c.rotation.y=t*1.8;i.a.position.y=1.05+Math.sin(t*4+k)*.1;i.a.rotation.y=t*2;});
   const r=(t*.9)%14;rat.position.set(r<7?-4+r:3-(r-7),0,2.1);rat.rotation.y=r<7?0:Math.PI;
   weather(t);parkAnim(t);alleyAnim(t);
