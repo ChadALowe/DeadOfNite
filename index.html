@@ -27,7 +27,7 @@ body.menu #hud,body.menu #msg,body.menu #joy,body.menu #fire,body.menu #side,bod
 <body>
 <canvas id="v"></canvas>
 <button id="pauseBtn" aria-label="Pause">II</button><div id="fps"></div>
-<div class="screen" id="title"><canvas id="logo" width="160" height="92" aria-label="Dead of Nite"></canvas><button class="m" id="start">START</button><button class="m" id="titleSet">SETTINGS</button><div class="small">Best with sound on</div></div>
+<div class="screen" id="title"><canvas id="logo" width="160" height="92" aria-label="Dead of Nite"></canvas><button class="m" id="start">START</button><button class="m" id="newGame" style="display:none">NEW GAME</button><button class="m" id="titleSet">SETTINGS</button><div class="small">Best with sound on</div></div>
 <div class="screen" id="pause"><div style="font:bold 28px monospace" id="pauseHead">PAUSED</div><button class="m" id="resume">RESUME</button><button class="m" id="optSound"></button><button class="m" id="optLook"></button><button class="m" id="optFps"></button><button class="m" id="quit">TITLE SCREEN</button></div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s"></div>
 <style>
@@ -1377,7 +1377,7 @@ function resize(){
 addEventListener('resize',resize);resize();
 
 /* ---------- title screen, pause and settings ---------- */
-let mode='title',lookScale=1;
+let mode='title',lookScale=1,started=false;
 const opts={sound:0,look:1,fps:0};
 const SOUND=[['FULL',1],['LOW',.4],['OFF',0]],LOOK=[['SLOW',.65],['NORMAL',1],['FAST',1.45]];
 try{Object.assign(opts,JSON.parse(localStorage.getItem('deadofnite-opts')||'{}'));}catch(e){}
@@ -1393,11 +1393,12 @@ el('optFps').onclick=()=>{opts.fps=opts.fps?0:1;applyOpts();};
 function letGo(){closeWheel();firing=false;fireTouch=null;look=null;stickId=null;jx=jy=0;knob.style.transform='';for(const k in keys)keys[k]=false;}
 let settingsFrom='play';
 function setMode(m){
+  if(mode==='play'&&m!=='play'&&started){save();continueButtons();}
   mode=m;letGo();document.body.classList.toggle('menu',m!=='play');
   el('title').classList.toggle('show',m==='title');el('pause').classList.toggle('show',m==='pause');
   if(ac&&m==='pause'&&amb)amb.wash.g.gain.value=0;
 }
-function startGame(){setMode('play');}
+function startGame(){camX=player.position.x;camZ=player.position.z;started=true;setMode('play');}
 function pauseGame(from){
   settingsFrom=from;const t=from==='title';
   el('pauseHead').textContent=t?'SETTINGS':'PAUSED';el('resume').textContent=t?'BACK':'RESUME';el('quit').style.display=t?'none':'';
@@ -1419,15 +1420,44 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='pl
 })();
 applyOpts();
 function titleCamera(t){
-  cam.position.set(Math.sin(t*.12)*6,3.1+Math.sin(t*.21)*.3,dist+3);cam.lookAt(Math.sin(t*.12)*2.5,2.4,-1);camX=0;camZ=5;
-}
+  cam.position.set(Math.sin(t*.12)*6,3.1+Math.sin(t*.21)*.3,dist+3);cam.lookAt(Math.sin(t*.12)*2.5,2.4,-1);}
 document.body.classList.add('menu');el('title').classList.add('show');
+
+/* ---------- saving: progress is kept in this browser ---------- */
+const SAVE='deadofnite-save';
+let wiping=false,saveIn=2,questSave=()=>null,questLoad=()=>{};
+function save(){
+  if(wiping||dead)return;
+  const p=player.position;
+  const d={v:1,have:guns.map(g=>g.have?1:0),ammo:guns.map(g=>g.ammo),last:lastGun,items:items.map(i=>i.g.visible?0:1),kills,health:Math.round(health),
+    x:indoors?-15.2:+p.x.toFixed(2),z:indoors?2.4:+p.z.toFixed(2),yaw:indoors?0:+yaw.toFixed(2),quest:questSave()};
+  try{localStorage.setItem(SAVE,JSON.stringify(d));}catch(e){}
+}
+function load(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(SAVE));}catch(e){}
+  if(!d||d.v!==1)return false;
+  guns.forEach((g,i)=>{g.have=!!d.have[i];if(d.ammo[i]>=0)g.ammo=Math.min(g.mag,d.ammo[i]);});
+  arms.forEach(w=>w.g.visible=!guns[w.i].have);
+  lastGun=d.last||0;kills=d.kills||0;health=Math.max(20,d.health||100);
+  items.forEach((i,k)=>i.g.visible=!d.items[k]);got=items.filter(i=>!i.g.visible).length;el('hud').textContent='ITEMS '+got+'/'+items.length;
+  if(isFinite(d.x)&&walkable(d.x,d.z)){player.position.set(d.x,ground(d.z),d.z);camX=d.x;camZ=d.z;yaw=d.yaw||0;}
+  if(d.quest)questLoad(d.quest);
+  ui();sync(player,ghost);return true;
+}
+function continueButtons(){el('start').textContent='CONTINUE';el('newGame').style.display='';}
+el('newGame').onclick=()=>{
+  const b=el('newGame');
+  if(b.dataset.sure){wiping=true;try{localStorage.removeItem(SAVE);}catch(e){}location.reload();return;}
+  b.dataset.sure=1;b.textContent='TAP AGAIN TO ERASE';setTimeout(()=>{delete b.dataset.sure;b.textContent='NEW GAME';},2500);
+};
+addEventListener('pagehide',()=>{if(started)save();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save();});
 
 let lastMs=0,frames=0,fpsFrom=0;
 function frame(ms){
   const t=ms/1000,dt=Math.min(.05,t-lastMs);lastMs=t;
   frames++;if(t-fpsFrom>=.5){el('fps').textContent=Math.round(frames/(t-fpsFrom))+' FPS';frames=0;fpsFrom=t;}
-  if(mode==='play')walk(t);else if(mode==='title'&&!indoors)titleCamera(t);
+  if(mode==='play'){walk(t);saveIn-=dt;if(saveIn<=0){saveIn=2;save();}}else if(mode==='title'&&!indoors)titleCamera(t);
   ambience(dt,mode==='play');
   items.forEach((i,k)=>{i.g.position.y=i.y+Math.sin(t*2+k)*.1;i.c.rotation.y=t*1.8;i.a.position.y=1.05+Math.sin(t*4+k)*.1;i.a.rotation.y=t*2;});
   const r=(t*.9)%14;rat.position.set(r<7?-4+r:3-(r-7),0,2.1);rat.rotation.y=r<7?0:Math.PI;
@@ -1435,6 +1465,7 @@ function frame(ms){
   if(indoors){drums.forEach(d=>d.rotation.z=t*5);wetTex.offset.y=(t*.025)%1;}else{marker.position.y=3.1+Math.sin(t*4)*.12;marker.rotation.y=t*2;}
   if(indoors)drawRoom();else renderer.render(scene,cam);requestAnimationFrame(frame);
 }
+if(load())continueButtons();
 requestAnimationFrame(frame);
 </script>
 </body>
