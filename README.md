@@ -32,6 +32,13 @@ You wake in St Nite's Hospital with no memory. Chapter one:
 5. **Ambulance bay**: your first look outside.
 6. **The street**: starts quiet and builds as you progress.
 
+Chapter two (in progress):
+
+1. **Find Nite Street police station**, at the far east end of the road. The front is barricaded, so use the side entrance.
+2. **Inside**: the key book, a man in a cell, Sergeant Doyle's note with the armoury code, then the shotgun and car keys.
+3. **The alarm** goes off. Fight your way to police car WM13.
+4. *Coming next*: the escape, the dual carriageway, your neighbourhood and the pub.
+
 NEW GAME starts from the hospital.
 
 ## Getting out

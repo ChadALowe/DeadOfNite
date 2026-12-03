@@ -540,7 +540,7 @@ box(1.7,2.55,.2,black,41.9,5.9,5.6);decal(1.6,2.4,64,96,41.9,5.9,5.71,price);
 vehicle(VAN,52.3,0,5.1,0);
 
 /* trees behind and across the road */
-[[49,-7,9],[55,-8,11],[67,-5,8],[62,33,12],[66,32,9]].forEach(t=>{for(let k=0;k<2;k++)plane(t[2]/2,t[2],treeMat,t[0],t[2]/2,t[1]).rotation.y=k*Math.PI/2;});
+[[49,-7,9],[55,-8,11],[67,-5,8],[60,38,12],[66,39,9]].forEach(t=>{for(let k=0;k<2;k++)plane(t[2]/2,t[2],treeMat,t[0],t[2]/2,t[1]).rotation.y=k*Math.PI/2;});
 }
 
 /* ---------- AREA 2: Willow Park and playground ---------- */
@@ -628,8 +628,8 @@ const BLOCKS=[[-41.5,-34.5,-5.4],[-33.5,-24.5,-5],[-24.5,-22.5,-5.4],[-22.5,-13.
 const GAPS=[[5.35,13.65,12],[-13.15,-11.85,-12.45],[28.85,32.65,30.75],[-6.15,-5.35,-5.75],[24.35,25.15,24.75]];
 const inGap=x=>GAPS.find(g=>x>=g[0]&&x<=g[1]);
 function walkable(x,z){
-  if(z>31)return x>41.8&&x<52.2&&z<=66.6;
-  if(x<-68||x>68)return false;
+  if(z>31)return (x>41.8&&x<52.2&&z<=66.6)||(x>82.4&&x<86.4&&z<=36.6);
+  if(x<-68||x>(z>=-.2?88:68))return false;
   if(z>=-.2)return true;
   if(x>-69&&x<-43.9)return z>=-13.8;
   if(x<-33.7||x>33.7||z<-9.7)return false;
@@ -642,8 +642,12 @@ const tight=(x,z)=>behind(x,z)||z>31.05;
 const behind=(x,z)=>z<-.2&&!(x<-43&&x>-69);
 /* zombies go through an alley mouth when you are on the other side of the buildings */
 function goal(q,p){
+  /* the station yard has one way in */
+  const yd=a=>a.z>31.1&&a.x>60;
+  if(yd(p)&&!yd(q))return Math.abs(q.x-84.4)<.8?{x:84.4,z:34}:{x:84.4,z:30};
+  if(yd(q))return yd(p)?p:{x:84.4,z:29.5};
   /* in and out of Nite Terrace through its mouth */
-  const tq=q.z>31.1,tp=p.z>31.1;
+  const tq=q.z>31.1&&q.x<60,tp=p.z>31.1&&p.x<60;
   if(tq!==tp&&!behind(q.x,q.z)&&!behind(p.x,p.z))return tq?{x:47,z:29.5}:{x:47,z:Math.abs(q.x-47)<4.5?34:29.5};
   const zone=a=>!behind(a.x,a.z)?'street':a.z<-5.4?'alley':'gap';
   const zq=zone(q),zp=zone(p);if(zq===zp)return p;
@@ -701,8 +705,10 @@ vehicle(civilian('#5a2f8f','BX26 NTE'),-19,-.2,13,Math.PI);
 vehicle(civilian('#a8262c','BV24 OWL'),-30,-.2,22.6,0);
 vehicle(TAXI,3,-.2,22.6,0);
 
-/* ---------- AREA 4: Nite Street police station, across the road ---------- */
+/* ---------- AREA 4: Nite Street police station, at the far end of the road ---------- */
 {
+/* built at its old spot, then slid along the road in one go */
+const policeFrom=scene.children.length,POLICE_DX=56;
 const stone=tex(64,64,g=>{noise(g,64,64,['#86463a','#945040','#7a3e34','#9c5844'],2);for(let y=0;y<64;y+=6){box2(g,'#48282a',0,y,64,1);for(let x=(y/6%2)*6;x<64;x+=12)box2(g,'#48282a',x,y,1,6);}},6,3);
 const wall=lit({map:stone}),cap=lit({color:0x2c3050}),steelP=lit({color:0x8b90a8,emissive:0x0e0f16}),darkP=lit({color:0x1b1c2c}),
   navy=lit({color:0x22386e,emissive:0x060a18}),whiteP=lit({color:0xd8dae8,emissive:0x16161c}),wood2=lit({map:wood});
@@ -762,6 +768,35 @@ function cruiser(x,z,turn,lights){
 }
 cruiser(12.4,23.1,.12,true);cruiser(24.2,22.7,-.32,false);
 window.policeAnim=t=>beacons.forEach(b=>{const on=Math.floor(t*5+b.i*2.5)%5<2;b.lamp.material.color.setHex(on?b.col:0x241830);b.hz.visible=on;});
+scene.children.slice(policeFrom).forEach(o=>o.position.x+=POLICE_DX);
+}
+
+/* ---------- the longer road: shuttered shops, the station side yard and the road block at the end ---------- */
+{
+const SHOPS=[['KEBAB HOUSE','#8f1f2a'],['PAWN & LOAN','#14328c'],['B12 VAPES','#5a2f8f'],['SAREE CENTRE','#a8265c'],['CASH 4 PHONES','#14532d'],['NAIL STUDIO','#7a2a5a'],['HALAL BUTCHERS','#14532d'],['CARPETS','#6e4f1c'],['PHARMACY','#1c7a4a'],['BOOKS','#2a3a6a']];
+let next=0;
+const shops=(x0,x1,front,dir)=>{const n=Math.max(1,Math.round((x1-x0)/5.4)),w=(x1-x0)/n;
+  box(x1-x0,6.2,3,lit({map:brick((x1-x0)/2,3)}),(x0+x1)/2,3.1,front-dir*1.5);box(x1-x0+.2,.25,3.3,lit({color:0x2c3050}),(x0+x1)/2,6.3,front-dir*1.5);
+  for(let i=0;i<n;i++){const s=SHOPS[next++%SHOPS.length];
+    const m=plane(w-.2,5.6,glow({color:0xb4b0c0,map:tex(128,144,g=>{noise(g,128,144,['#7c3228','#8a3a2c','#702c24','#944030'],2);for(let y=0;y<80;y+=5)box2(g,'#4a2420',0,y,128,1);
+      [14,78].forEach(wx=>{box2(g,'#c8bca4',wx-3,14,42,52);box2(g,rnd()<.2?'#ffd88a':'#141c40',wx,17,36,46);box2(g,'#c8bca4',wx+17,17,2,46);if(rnd()<.35)for(let y=22;y<62;y+=9)box2(g,'#6e4f3c',wx-1,y,38,5);});
+      box2(g,s[1],2,76,124,18);text(g,s[0],64,86,12,'#f4f0e0',118);box2(g,'#6a6e84',6,96,116,48);for(let y=98;y<144;y+=5)box2(g,'#4a4e64',6,y,116,2);
+      if(rnd()<.5){g.fillStyle=rnd()<.5?'#7dffb8aa':'#ff4fa0aa';g.font='bold 18px sans-serif';g.fillText(['B12','NITE','WAKE'][next%3],30+rnd()*50,126);}weather2(g,128,144,.7);})}),x0+w*(i+.5),2.9,front+dir*.02);
+    if(dir<0)m.rotation.y=Math.PI;}};
+shops(10,26,31.8,-1);shops(57.9,65.9,31.8,-1);shops(87,94,31.8,-1);shops(62,88,-.4,1);
+/* the side yard: brick walls and the staff door nobody barricaded */
+const yw=lit({map:brick(2.6,1.4)});box(.4,3,5.6,yw,87,1.5,34.5);box(5,3,.4,yw,84.5,1.5,37.2);
+const door=plane(1.5,2.9,glow({color:0xc8c8d4,map:tex(40,76,g=>{box2(g,'#16203c',0,0,40,76);box2(g,'#2c4a7a',3,3,34,73);box2(g,'#ffd88a',12,10,16,14);box2(g,'#c9c9d6',30,40,4,8);box2(g,'#f2f2ee',6,28,28,10);text(g,'STAFF',20,33,8,'#111',26);})}),82.03,1.45,34.5);door.rotation.y=Math.PI/2;
+box(.3,.16,1.8,lit({color:0x2c3050}),82.15,3,34.5);box(.14,.2,.3,glow({color:0xffd890}),82.1,3.25,34.5);
+const sp=mesh(new THREE.SphereGeometry(.5,8,6),glow({color:0xffc870,transparent:true,opacity:.18,depthWrite:false}),82.2,3.2,34.5);
+mesh(new THREE.BoxGeometry(.7,.9,.8),lit({color:0x2c2c36}),86.3,.45,36.2);
+const arrow=plane(2.2,.6,glow({color:0xc8c8d0,map:tex(128,36,g=>{box2(g,'#16285c',0,0,128,36);text(g,'\u25c4 SIDE ENTRANCE',64,19,13,'#fff',122);})}),80.9,1.9,31.5);arrow.rotation.y=Math.PI;
+/* police direction sign facing you as you leave the hospital */
+box(.09,2.5,.09,lit({color:0x8b90a8}),6.4,1.25,25.4);
+['POLICE STATION \u25ba','\u25c4 POLICE STATION'].forEach((words,i)=>{const m=plane(2.5,.62,glow({color:0xd0d0d8,map:tex(128,32,g=>{box2(g,'#16285c',0,0,128,32);box2(g,'#e8c94a',0,28,128,4);text(g,words,64,15,13,'#fff',122);})}),6.4,2.7,i?25.34:25.46);if(i)m.rotation.y=Math.PI;});
+/* the road is blocked at the far end */
+const board_=lit({map:tex(128,48,g=>{box2(g,'#2f5a46',0,0,128,48);for(let x=0;x<128;x+=16)box2(g,'#20402f',x,0,2,48);text(g,'ROAD CLOSED',64,18,16,'#ffe14a',118);text(g,'DO NOT SLEEP',64,36,10,'#f4f4ea',100);},4,1)});
+box(.4,2.8,32,board_,88.6,1.4,15.8);
 }
 
 /* ---------- slate roofs, chimney pots and TV aerials ---------- */
@@ -1451,7 +1486,7 @@ function equip(i){const was=cur;cur=i;reloading=0;cool=.2;if(i<0)firing=false;el
 function swap(){let i=cur;do{i++;if(i>=guns.length){i=-1;break;}}while(!guns[i].have);equip(i);}
 let shoulderSide=1,sideNow=1;
 function switchShoulder(){shoulderSide*=-1;beep(340,.05,.1);}
-function reload(){if(ward){if(armed()&&!guns[cur].ammo)el('msg').textContent='No spare rounds.';return;}if(!armed()||reloading>0||guns[cur].ammo===guns[cur].mag)return;reloading=guns[cur].reload;beep(220,.08,.15);ui();}
+function reload(){if(ward&&Q.zone!==5){if(armed()&&!guns[cur].ammo)el('msg').textContent='No spare rounds.';return;}if(!armed()||reloading>0||guns[cur].ammo===guns[cur].mag)return;reloading=guns[cur].reload;beep(220,.08,.15);ui();}
 
 /* sound is synthesised, and starts on the first touch */
 let ac=null,noiseBuf=null,master=null,volume=1;
@@ -1604,10 +1639,10 @@ function groan(v){if(!ac)return;const o=ac.createOscillator(),gn=ac.createGain()
   o.type='sawtooth';o.frequency.setValueAtTime(base,n);o.frequency.linearRampToValueAtTime(base*.65,n+.8);f.type='lowpass';f.frequency.value=480;
   gn.gain.setValueAtTime(.001,n);gn.gain.linearRampToValueAtTime(v,n+.2);gn.gain.exponentialRampToValueAtTime(.001,n+.9);o.connect(f);f.connect(gn);gn.connect(master);o.start();o.stop(n+.95);}
 /* how many can be about at once: the further you get, the more wake */
-const streetCap=()=>typeof Q==='undefined'||countdown>0||Q.done?6:Math.min(5,1+Q.seen+Q.key+Q.fuse+Q.token);
+const streetCap=()=>typeof Q==='undefined'?6:Q.done?3:Q.ckeys?6:player.position.x>35?3:2;
 function spawn(z){
   const p=player.position;
-  for(let i=0;i<12;i++){const side=p.z>34,x=side?43+Math.random()*8:p.x+(Math.random()<.5?-1:1)*(11+Math.random()*10),zz=side?p.z+(Math.random()<.5?-1:1)*(10+Math.random()*9):1+Math.random()*(Math.random()<.75?13:28);
+  for(let i=0;i<12;i++){const side=p.z>34&&p.x<60,x=side?43+Math.random()*8:p.x+(Math.random()<.5?-1:1)*(11+Math.random()*10),zz=side?p.z+(Math.random()<.5?-1:1)*(10+Math.random()*9):1+Math.random()*(Math.random()<.75?13:28);
     if(side&&zz<33)continue;
     if(!walkable(x,zz)||solids.some(o=>Math.hypot(x-o[0],zz-o[1])<o[2]+.5))continue;
     z.g.position.set(x,ground(zz),zz);z.alive=true;z.g.visible=true;z.hp=z.sh.hp;z.pool=null;
@@ -1836,6 +1871,8 @@ function holdWeapon(){
 /* solid things: x, z, radius */
 const solids=[[43.9,37,.15],[50.1,46,.15],[43.9,55,.15],[50.1,63,.15],[45.3,40.3,1.05],[45.3,42,1.05],[45.3,43.7,1.05],[48.7,55.3,1.05],[48.7,57,1.05],[48.7,58.7,1.05],[34.7,4.4,.12],[-48,-14.4,.3],[-21.5,30.6,.75],[-20.5,30.6,.75],[-13.4,30.4,.35],[-11.6,31.3,.38],[-31.5,22.6,1.1],[-30,22.6,1.1],[-28.5,22.6,1.1],[1.2,22.6,1.1],[3,22.6,1.1],[4.8,22.6,1.1],[8,5.2,.6],[-12.2,5.6,.4],[-8.2,6.5,.15],[-3.8,6.5,.15],[-8.2,25.5,.15],[-3.8,25.5,.15],[-24.4,.1,.4],[-23.5,.2,.4],[14.6,-.15,.4],[-8.4,-.1,.4],[23.2,.5,.4],[10.6,23.3,1.1],[12.4,23.1,1.1],[14.2,22.9,1.1],[22.5,22.2,1.1],[24.2,22.7,1.1],[25.9,23.3,1.1],[14.2,27.9,.8],[16.4,27.6,.8],[21.6,27.7,.8],[27,29.6,.2],[11.6,31.2,.4],[12.8,31.2,.4],[22.6,31.3,.35],[25.1,31.6,.4],[14.3,31.6,.3],[15.7,31.6,.3],[16.3,31.2,.2],[19.7,31.2,.2],[10.6,28,.15],[14,28,.15],[22.5,28,.15],[26.8,28,.15],[6,-1,.7],[7.5,-.95,.7],[9,-1,.7],[-2.7,3.4,.65],[3.2,2,.45],[3.9,.6,.25],[7.4,-9,.8],[8.6,-9,.8],[-18.6,-9,.8],[-17.4,-9,.8],[-30,-5.9,.5],[1.8,-9.3,.6],[18,-9.2,.7],[25,-9.3,.45],[-20.7,13,1.1],[-19,13,1.1],[-17.3,13,1.1],
   ...[-34,-23,-10,11,26,36].map(x=>[x,6.4,.15]),[-21,-.2,.5],[-20,-.2,.5],[-25.6,-.2,.5],[14.8,-.2,.45],[23.2,-.2,.45],[-1.9,-.2,.7],[47.5,3.2,.25],[54.5,3.2,.25],[48.5,3.2,.5],[49.5,3.2,.5],[52.5,3.2,.5],[53.5,3.2,.5],[50.2,5.1,1],[51.6,5.1,1],[53,5.1,1],[54.4,5.1,1],[42.4,-.2,.5],[46.7,-.35,.3],[47.3,-.55,.3],[58.6,-.4,.7],[56.6,5.4,.3],[41.9,5.6,.15],[54.9,4.1,.3],[-56,-12,2.15],[-62,-10,.9],[-60.2,-10,.6],[-50,-3,.5],[-61.5,-6.6,1.2],[-47,-6.8,.4],[-52.5,-9.5,.2],[-48.5,-9.5,.2],[-59.5,-7.4,.8],[-52.5,-4,.8],[-60,-12.5,.8],[-54,-3.8,.15],[-58,-9.4,.15],[-46,-11,.15],[-67,-8,.15],[-53.8,-1,.28],[-59.5,-1,.9],[-52.4,-1,.9],[-57.6,.5,.25],[-54.4,.5,.25],[29,.9,.1],[33,.9,.1],[29,2.3,.1],[33,2.3,.1],[30,1.2,.35],[31,1.2,.35],[32,1.2,.35]];
+solids.forEach(o=>{if(o[0]>=10&&o[0]<=27.5&&o[1]>=22&&o[1]<32)o[0]+=56;});
+solids.push([86.3,36.2,.45],[6.4,25.4,.15]);
 let prev=0,gait=0,run=0,lock=false,heldYaw=null;
 function walk(t){
   const dt=Math.min(.05,t-prev);prev=t;
@@ -1975,7 +2012,7 @@ function setMode(m){
   el('title').classList.toggle('show',m==='title');el('pause').classList.toggle('show',m==='pause');el('win').classList.toggle('show',m==='win');
   if(ac&&m==='pause'&&amb)amb.wash.g.gain.value=0;
 }
-function startGame(){camX=player.position.x;camZ=player.position.z;started=true;setMode('play');if(!Q.ward&&!ward)enterWard();}
+function startGame(){camX=player.position.x;camZ=player.position.z;started=true;setMode('play');if(ward)return;if(Q.zone===5)enterStation(true);else if(!Q.ward)enterWard();}
 function pauseGame(from){
   settingsFrom=from;const t=from==='title';
   el('pauseHead').textContent=t?'SETTINGS':'PAUSED';el('resume').textContent=t?'BACK':'RESUME';el('quit').style.display=t?'none':'';
@@ -2031,7 +2068,7 @@ addEventListener('pagehide',()=>{if(started)save();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save();});
 
 /* ---------- the way out: key -> fuse, plus a token, then call Bus 52 and survive until it arrives ---------- */
-const Q={zone:0,torch:0,nurse:0,power:0,glimpse:0,dressed:0,seen2:0,seen:0,key:0,fuse:0,token:0,done:0,time:0,ward:0,wfile:0,wkey:0,wzed:0};
+const Q={zone:0,torch:0,nurse:0,power:0,glimpse:0,dressed:0,seen2:0,seen:0,key:0,fuse:0,token:0,done:0,time:0,ward:0,wfile:0,wkey:0,wzed:0,cell:0,code:0,shot:0,ckeys:0};
 const BUS_WAIT=45;
 let countdown=0,busT=-1,told='',busClear=false;
 const amber=()=>glow({color:0xfff27a});
@@ -2077,62 +2114,37 @@ const say=m=>{el('msg').textContent=m;};
 /* each spot speaks once per visit, not every frame */
 function once(id,msg){if(told!==id){told=id;say(msg);}}
 function objective(){
-  if(!Q.ward)return wardObjective();
-  if(countdown>0)return countdown>6?'SURVIVE! Bus 52 in 0:'+String(Math.ceil(countdown)).padStart(2,'0'):'Bus 52 is pulling in!';
-  if(busT>=0)return 'Get on the bus!';
-  if(Q.done)return 'You made it out. The town is yours.';
-  if(!Q.seen)return '> Check the Bus 52 stop';
-  const todo=[];
-  if(!Q.fuse)todo.push(Q.key?'Open the fuse box in the back alley':'Find the fuse box key (try the launderette)');
-  if(!Q.token)todo.push('Find a bus token (Willow Park)');
-  return '> '+(todo.length?todo.join('\n> '):'Fix the call box at the bus stop');
+  if(ward||!Q.ward)return wardObjective();
+  if(Q.done)return 'Station done. The drive comes next.';
+  if(Q.ckeys)return '> Get to the police car!';
+  return '> Find Nite Street police station\n(past the terraces, follow the blue lights)';
 }
 function showObjective(){const t=objective(),o=el('obj');if(o.textContent!==t){o.textContent=t;o.style.whiteSpace='pre-line';el('msg').style.top=(66+14*t.split('\n').length)+'px';}}
 function got1(msg){beep(880,.14,.2);say(msg);save();}
 function quest(dt,t){
   if(!Q.done)Q.time+=dt;
   if(ward){wardQuest(t);showObjective();return;}
-  keyItem.g.visible=!Q.key&&!Q.fuse;tokenItem.g.visible=!Q.token;
-  meterBox.a.visible=!!Q.key&&!Q.fuse;callBox.a.visible=!Q.done&&!countdown&&busT<0&&(!Q.seen||!!(Q.fuse&&Q.token));
-  [keyItem,tokenItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.08;o.g.rotation.y=t*1.6;});
-  [meterBox,callBox].forEach(o=>{o.a.position.y=.9+Math.sin(t*4)*.08;o.a.rotation.y=t*2;});
+  /* the old bus errand is gone: the station is the way out now */
+  keyItem.g.visible=tokenItem.g.visible=false;meterBox.a.visible=callBox.a.visible=false;
+  arms.forEach(w=>{if(w.i===1)w.g.visible=false;});   /* the shotgun lives in the police armoury */
+  if(indoors){showObjective();return;}
   const p=player.position;
-  if(keyItem.g.visible&&indoors&&Math.hypot(p.x+2.5,p.z-.2)<1.1){Q.key=1;got1('Got a small key. The tag says FUSE BOX - ALLEY.');}
-  if(tokenItem.g.visible&&near(-65,-5,1.1)){Q.token=1;got1('Got a bus token.');}
-  if(near(-8,-9.3,1.1)&&!Q.fuse){
-    if(Q.key){Q.fuse=1;got1('The box creaks open. You take a good fuse.');}else once('meter','A locked fuse box. There must be a key.');
-  }else if(near(33.4,2.1,1.4)&&!Q.done&&!countdown&&busT<0){
-    if(!Q.seen){Q.seen=1;got1('"CALL BOX BROKEN. Needs a fuse. Token riders only."');told='call';}
-    else if(!(Q.fuse&&Q.token))once('call',!Q.fuse&&!Q.token?'The call box is dead. You need a fuse and a token.':!Q.fuse?'The call box needs a fuse.':'You need a bus token.');
-    else if(!guns.some(g=>g.have))once('call','Better find a weapon before making noise.');
-    else{countdown=BUS_WAIT;zombies.forEach((z,k)=>{if(!z.alive)z.wait=.5+k*.7;});beep(660,.5,.3);say('The call goes through. They heard it too..');}
-  }else if(!near(-8,-9.3,2)&&!near(33.4,2.1,2.4))told='';
-  if(countdown>0&&!indoors){
-    countdown-=dt;
-    zombies.forEach(z=>{if(!z.alive&&!z.g.visible)z.wait=Math.min(z.wait,1.5);});
-    if(countdown<=6&&busT<0){busT=0;beep(180,.7,.3);}
-    if(countdown<=0)countdown=0;
-  }
-  if(busT>=0&&!indoors){
-    busT+=dt;const k=Math.max(0,1-busT/6);placeBus(BUS_X-k*k*55);
-    if(k===0){
-      if(!solids.includes(busSolids[0])){parkBus(true);beep(300,.2,.2);say('Bus 52 is here. Get to the door!');}
-      if(Math.abs(p.x-31)<1.7&&p.z>6.4&&p.z<8.4)escape();
-    }
-  }
-  /* the bus turns see-through when it is between the camera and you */
-  const block=bus.visible&&!indoors&&p.z<8.2&&cam.position.z>8&&Math.abs(cam.position.x-bus.position.x)<9;
-  if(block!==busClear){busClear=block;bus.traverse(o=>{if(o.isMesh){o.material.transparent=block;o.material.opacity=block?.28:1;o.material.depthWrite=!block;o.material.needsUpdate=true;}});}
+  if(near(33.4,2.1,1.4))once('call','The call box is dead. No buses are coming.');
+  else if(near(74,31,2.2))once('front','Barricaded from inside. There must be another way in.');
+  else if(near(68.4,23.1,2.6))once('car',Q.done?'The engine is running. Part two is coming.':Q.ckeys?'':'A police car, lights still going. Locked. You need the keys.');
+  else if(!near(33.4,2.1,2.4)&&!near(74,31,3)&&!near(68.4,23.1,3.4))told='';
+  if(near(82.4,34.5,.85)){enterStation();return;}
+  if(Q.ckeys&&!Q.done&&near(68.4,23.1,2.6)){escape();return;}
   showObjective();
 }
 function escape(){
-  Q.done=1;busT=-1;countdown=0;parkBus(false);placeBus(null);
+  Q.done=1;el('win').firstElementChild.textContent='ENGINE STARTED';
   const m=Math.floor(Q.time/60),sec=String(Math.floor(Q.time%60)).padStart(2,'0');
-  el('stats').textContent='TIME    '+m+':'+sec+'\nKILLS   '+kills+'\nDRINKS  '+got+' / '+items.length;
-  player.position.set(31,0,4);camX=31;camZ=4;yaw=0;save();setMode('win');
+  el('stats').textContent='THE DRIVE IS COMING NEXT\n\nTIME    '+m+':'+sec+'\nKILLS   '+kills+'\nDRINKS  '+got+' / '+items.length;
+  save();setMode('win');
 }
 function cancelBus(){countdown=0;busT=-1;told='';parkBus(false);placeBus(null);}
-el('stay').onclick=()=>{say('Bus 52 drives off without you.');setMode('play');};
+el('stay').onclick=()=>{say('The engine idles. Take a look around while you can.');setMode('play');};
 el('again').onclick=()=>{wiping=true;try{localStorage.removeItem(SAVE);}catch(e){}location.reload();};
 questSave=()=>Object.assign({},Q,{time:Math.round(Q.time)});
 questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);dress(!!(Q.ward||Q.dressed));showObjective();};
@@ -2147,12 +2159,15 @@ const torchLight=new THREE.SpotLight(0xfff2d0,0,19,.55,.5,1);hosp.add(torchLight
 const floorY=p=>p.x>30&&p.x<50?Math.max(0,Math.min(2,(p.z+3)/3)):0;
 const wardLights=[[0,3.6,4,0xd8f0e8,.9],[0,3.6,-5,0xd8f0e8,.8],[0,3.4,-19,0x9ab0ff,.5],[-5,2.6,-8,0xffc870,.9],[5,3.6,-16,0xc8e0ff,.65]].map(l=>{const p=new THREE.PointLight(l[3],l[4],11,2);p.position.set(l[0],l[1],l[2]);hosp.add(p);return p;});
 const WALK=[
+ /* police station */
+ [198.45,201.55,-11.65,7.65],[191.35,197.75,-1.65,5.65],[197.6,198.6,1.45,2.55],[191.35,197.75,-10.65,-5.35],[197.6,198.6,-8.55,-7.45],
+ [202.25,204.1,-3.65,3.65],[201.4,202.4,-.55,.55],[196.35,203.65,-18.65,-12.35,1],[199.45,200.55,-12.5,-11.5,1],
  [37.35,42.65,-8.65,8.65],
  [72.35,84.65,-9.6,7.65],[84.4,87.65,.75,7.65],[84.4,87.65,-9.6,-4.35],
  [118.35,121.65,-9.4,7.6],[116.35,123.65,-16.65,-8.8],[112.35,117.7,-4.65,2.65],[117.2,118.8,-2,-.4],
  [153.35,166.65,-13.6,7.6],
  [-3.65,3.65,.35,7.65],[-.85,.85,-.6,.6],[-1.65,1.65,-21.6,-.35],[-2.6,-1.4,-8.8,-7.2],[-7.65,-2.35,-10.65,-5.35],[1.4,2.6,-16.8,-15.2],[2.35,7.65,-18.65,-13.35]];
-const wardOk=(x,z,m)=>WALK.some(r=>x>=r[0]-m&&x<=r[1]+m&&z>=r[2]-m&&z<=r[3]+m);
+const wardOk=(x,z,m)=>WALK.some(r=>(!r[4]||Q.code)&&x>=r[0]-m&&x<=r[1]+m&&z>=r[2]-m&&z<=r[3]+m);
 function wardSlide(p,ox,oz){if(wardOk(p.x,p.z,0))return;if(wardOk(p.x,oz,0))p.z=oz;else if(wardOk(ox,p.z,0))p.x=ox;else{p.x=ox;p.z=oz;}}
 const wardSolids=[[75,1.6,.45],[75.85,1.6,.45],[76.7,1.6,.45],[77.55,1.6,.45],[75,-.6,.45],[75.85,-.6,.45],[76.7,-.6,.45],[77.55,-.6,.45],[77,4.6,.6],[78.4,-5.4,.7],[79.5,-5.4,.7],[80.5,-5.4,.7],[81.6,-5.4,.7],
  [115.5,.4,.6],[115.5,1.9,.6],[113,-.3,.7],[119.2,-16,.8],[120.8,-16,.8],[164.45,-1.9,1.35],[164.45,-3.6,1.35],[164.45,-5.3,1.35],[164.45,-6.9,1.35],[-2.5,4.4,.75],[-2.5,5.6,.75],[2.6,4.8,.75],[2.6,6,.75],[-5,-8.4,.7],[-5.9,-8.4,.5],[5.9,-17.4,.8],[4.9,-17.4,.8],[1.3,-11.4,.4],[6.6,-14.2,.45]];
@@ -2353,6 +2368,48 @@ const drops2=new Float32Array(260*6),rainG=new THREE.BufferGeometry();rainG.setA
 const rain2=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xaab6ff,transparent:true,opacity:.45}));rain2.frustumCulled=false;hosp.add(rain2);
 const seeds=Array.from({length:260},(_,i)=>[153.2+(i*7.37%13.6),(i*3.1%7),-14+(i*5.71%21)]);
 wardAnims.push(t=>{rain2.visible=Q.zone===4;if(!rain2.visible)return;seeds.forEach((d,i)=>{const y=7-((d[1]+t*12)%7);drops2.set([d[0],y,d[2],d[0]+.04,y+.4,d[2]],i*6);});rainG.attributes.position.needsUpdate=true;});
+
+/* --- Nite Street police station --- */
+const paintWall=len=>lit({side:THREE.DoubleSide,map:tex(64,128,g=>{noise(g,64,128,['#b4b09c','#bcb8a4','#aaa692','#c2beaa'],2);box2(g,'#2c4a7a',0,78,64,50);box2(g,'#e8c94a',0,76,64,3);box2(g,'#16203c',0,122,64,6);
+  g.fillStyle='#4a463a44';for(let i=0;i<4;i++){g.beginPath();g.ellipse(rnd()*64,rnd()*128,3+rnd()*7,6+rnd()*15,0,0,7);g.fill();}},len/2.4,1)});
+const carpet=lit({map:tex(64,64,g=>noise(g,64,64,['#2c3452','#343c5c','#262e48','#3a4264'],2),5,10)});
+run([[198.1,-12,198.1,-8.8],[198.1,-7.2,198.1,1.2],[198.1,2.8,198.1,8],[201.9,-12,201.9,-.8],[201.9,.8,201.9,8],[198.1,8,201.9,8],[198.1,-12,199.1,-12],[200.9,-12,201.9,-12],
+ [191,-2,191,6],[191,-2,198.1,-2],[191,6,198.1,6],[191,-11,191,-5],[191,-11,198.1,-11],[191,-5,198.1,-5],
+ [209,-4,209,4],[201.9,-4,209,-4],[201.9,4,209,4],[196,-19,196,-12],[204,-19,204,-12],[196,-19,204,-19],[196,-12,198.1,-12],[201.9,-12,204,-12]],H,paintWall);
+[[3.8,20,200,-2],[7.1,8,194.55,2],[7.1,6,194.55,-8],[7.1,8,205.45,0],[8,7,200,-15.5]].forEach(r=>{floorQ(r[0],r[1],carpet,r[2],r[3]);ceilQ(r[0],r[1],r[2],r[3],H);});
+const wd=lit({map:wood}),blueS=lit({color:0x2c4a7a,emissive:0x060a14}),gun=lit({color:0x2a2c36,emissive:0x07070a}),pap=lit({color:0xd8d4c4,emissive:0x141410});
+[[198.1,2,'FRONT DESK',Math.PI/2],[198.1,-8,'SERGEANT',Math.PI/2],[201.9,0,'CUSTODY',-Math.PI/2]].forEach(d=>{const k=d[0]<200?.08:-.08;[-.88,.88].forEach(z=>box(.24,3.1,.14,blueS,d[0],1.55,d[1]+z,hosp));box(.24,.14,1.9,blueS,d[0],3.14,d[1],hosp);box(.2,1.05,1.76,blueS,d[0],3.72,d[1],hosp);
+  sign(1.6,.42,96,24,d[0]+k*1.5,3.66,d[1],d[3],board(d[2],'#16285c','#fff'));});
+sign(1.8,.45,96,24,200,3.6,-11.9,0,board('ARMOURY','#8f1f2a','#fff'));
+const exit_=doorway(200,0,7.9,Math.PI,'SIDE YARD','#2c4a7a');
+/* front desk, key book and noticeboard */
+box(.9,1.1,3.4,blueS,194.5,.55,2,hosp);box(1.1,.1,3.6,wd,194.5,1.15,2,hosp);box(.4,.05,.55,pap,194.7,1.23,2,hosp);box(.08,.5,.7,dark,194.2,1.5,3.2,hosp);
+sign(2.8,1.5,128,72,191.04,2.2,2,Math.PI/2,g=>{box2(g,'#6e4f3c',0,0,128,72);[[6,6,'MISSING'],[36,10,'WANTED'],[68,5,'CURFEW'],[98,12,'MISSING']].forEach(n=>{box2(g,'#e8e0c8',n[0],n[1],25,34);text(g,n[2],n[0]+12,n[1]+6,6,'#8f1f2a',23);box2(g,'#6a6260',n[0]+7,n[1]+11,11,13);for(let y=27;y<33;y+=3)box2(g,'#555',n[0]+3,n[1]+y,19,1);});text(g,'REPORT ANY SLEEPERS',64,62,9,'#ffe14a',118);});
+sign(2.4,1,128,48,194.5,2.3,5.96,Math.PI,scrawl('STAY AWAKE','#8e1014'),{transparent:true});
+for(let i=0;i<30;i++){const p=flat2(.3,.4,pap,192+rnd()*9.4,.02+i*.0004,-1+rnd()*6,-Math.PI/2);p.rotation.z=rnd()*6;}
+/* sergeant's office */
+box(1.2,.12,2,wd,192.4,1,-8,hosp);box(1,1,1.8,wd,192.3,.5,-8,hosp);box(.6,.1,.6,dark,191.5,.6,-8,hosp);box(.1,.9,.6,dark,191.22,1.1,-8,hosp);
+[-10.4,-9.4,-6.2].forEach(z=>box(.7,2.2,.8,lit({color:0x6a7080}),191.45,1.1,z,hosp));
+sign(2.6,1.4,128,72,194.5,2.3,-10.96,0,g=>{box2(g,'#e8ece8',0,0,128,72);text(g,'NIGHT SHIFT',64,9,10,'#14328c',120);[['PC OKAFOR','ASLEEP'],['PC HUGHES','GONE'],['PC SINGH','DID NOT WAKE'],['SGT DOYLE','ARMOURY KEY']].forEach((r,i)=>{box2(g,'#999',4,17+i*13,120,1);text(g,r[0],32,25+i*13,8,'#111',54);text(g,r[1],92,25+i*13,8,i===3?'#c8141c':'#333',66);});});
+/* custody: bars, and the one man still locked up */
+for(let z=-3.9;z<4;z+=.3)box(.06,3.6,.06,metal,204.5,1.8,z,hosp);[.15,1.9,3.6].forEach(y=>box(.1,.1,7.9,dark,204.5,y,0,hosp));
+box(1,.2,2.4,metal,208.3,.6,0,hosp);box(.9,.14,2.3,blanket,208.3,.76,0,hosp);
+{const g=new THREE.Group();g.position.set(205.6,0,0);g.rotation.y=-Math.PI/2;hosp.add(g);
+const coat=lit({color:0x6a2a24,emissive:0x100404}),sk=lit({color:0xc89478,emissive:0x140a06}),jean=lit({color:0x26304c}),hr=lit({color:0x4a3a2c});
+[-.13,.13].forEach(x=>box(.2,1.1,.22,jean,x,.55,0,g));
+loft([[2.0,.07,.07],[1.92,.3,.16],[1.6,.26,.17],[1.05,.22,.14]],coat,g,0,0,0,8);loft([[2.4,.02,.02],[2.34,.13,.14],[2.18,.13,.14],[2.04,.06,.07]],sk,g,0,0,0,8);loft([[2.46,.02,.02],[2.42,.15,.15,-.02],[2.3,.15,.14,-.04]],hr,g,0,0,0,8);
+box(.18,.08,.04,hr,0,2.13,.13,g);[-.055,.055].forEach(x=>box(.03,.02,.01,dark,x,2.26,.142,g));[-1,1].forEach(k=>{const a=box(.12,.55,.13,coat,k*.3,1.75,.2,g);a.rotation.x=-1;box(.09,.09,.14,sk,k*.3,1.6,.46,g);});}
+sign(2.4,1,128,48,208.95,2.6,0,-Math.PI/2,scrawl('LET ME OUT','#3a2418'),{transparent:true});
+/* armoury: door, gun rack, key cabinet and alarm lamp */
+const armDoor=box(1.8,3.2,.16,steel,200,1.6,-12,hosp);const pad=box(.2,.3,.06,glow({color:0xff3a2a}),201.15,1.5,-11.9,hosp);
+wardAnims.push(()=>{armDoor.visible=!Q.code;pad.material.color.setHex(Q.code?0x3dff8a:0xff3a2a);});
+box(.12,2,3.4,dark,196.1,1.6,-16,hosp);[-1.1,-.4,.4,1.1].forEach((k,i)=>{if(i===1)return;box(.08,1.5,.1,gun,196.22,1.6,-16+k,hosp);box(.1,.5,.14,wd,196.22,1,-16+k,hosp);});
+box(1,.8,2.4,lit({color:0x3a4a3a}),199,.4,-18.4,hosp);box(.12,1.4,1.4,metal,203.9,1.7,-16,hosp);for(let i=0;i<9;i++)box(.04,.16,.06,lit({color:0xc9a227,emissive:0x201800}),203.82,2.1-Math.floor(i/3)*.4,-16.4+(i%3)*.4,hosp);
+const lamp_=mesh(new THREE.SphereGeometry(.18,8,6),glow({color:0x4a1010}),200,3.95,-12.6,hosp);
+let sirenAt=0;
+wardAnims.push(t=>{const on=!!Q.ckeys&&Q.zone===5,hi=Math.floor(t*2.5)%2;lamp_.material.color.setHex(on&&hi?0xff3a2a:0x4a1010);
+  if(Q.zone!==5)return;wardLights[0].color.setHex(on?(hi?0xff2a1a:0x300808):0x8fb0ff);wardLights[0].intensity=on?1.4:.6;
+  if(on&&ac&&mode==='play'&&t>sirenAt){sirenAt=t+.8;beep(hi?740:560,.5,.12);}});
 }
 /* pick-ups: your file, and the officer's keycard and pistol */
 const fileItem=thing(-4.8,1.35,-8.2,hosp,g=>{box(.4,.05,.52,amber(),0,0,0,g);halo2(g);});
@@ -2382,6 +2439,36 @@ let pageThen=null;
 function page(head,body,then){pageThen=then||null;letGo();busy=true;el('noteHead').textContent=head;el('noteBody').textContent=body;noteEl.style.display='flex';}
 el('noteOk').onclick=()=>{noteEl.style.display='none';busy=false;lock=true;const n=pageThen;pageThen=null;if(n)n();};
 
+const noteItem=thing(192.7,1.3,-8,hosp,g=>{box(.4,.04,.5,amber(),0,0,0,g);halo2(g);});
+const shotItem=thing(196.6,1.5,-16.4,hosp,g=>{box(.1,.1,1.2,amber(),0,0,0,g);box(.1,.22,.3,amber(),0,-.05,.55,g);halo2(g);});
+const keysItem=thing(203.2,1.6,-16,hosp,g=>{mesh(new THREE.TorusGeometry(.11,.035,5,8),amber(),0,.16,0,g);box(.06,.3,.05,amber(),0,-.07,0,g);box(.12,.05,.05,amber(),.06,-.18,0,g);halo2(g);});
+function enterStation(resume){
+  const go=()=>{ward=true;indoors=true;busy=false;Q.zone=5;Q.torch=1;hosp.add(player);
+    splats.forEach(m=>m.visible=false);zombies.forEach(z=>{z.alive=false;z.g.visible=false;z.wait=4;});
+    arrive(ZONES[5].at[0],ZONES[5].at[1],0);el('fade').style.opacity=0;el('msg').textContent='Nite Street police station. The power is nearly gone.';save();};
+  if(resume){go();return;}
+  busy=true;letGo();el('fade').style.opacity=1;setTimeout(go,450);
+}
+function leaveStation(){
+  busy=true;letGo();el('fade').style.opacity=1;
+  setTimeout(()=>{ward=false;indoors=false;busy=false;Q.zone=0;scene.add(player);resetZombie();splats.forEach(m=>{m.visible=false;scene.add(m);});
+    player.position.set(83.7,0,34.5);player.rotation.y=-Math.PI/2;camX=83.7;camZ=34.5;yaw=0;pitch=0;lock=true;
+    zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=Q.ckeys?.6+k*1.1:6+k*5;});
+    el('fade').style.opacity=0;el('msg').textContent=Q.ckeys?'The alarm is screaming. They are coming. Get to the car!':'Back out in the rain.';save();},450);
+}
+function stationQuest(p,at){
+  if(!Q.cell&&at(203.4,0,1.1)){Q.cell=1;save();
+    page('MAN IN THE CELL','"Oi. OI. You\'re awake? Thank God."\n\n"Name\'s Kez. They nicked me the night it started. Best thing that ever happened to me."',()=>page('KEZ','"You want the armoury? Sergeant Doyle writes everything down. Check his office."\n\n"Don\'t bother with my door. I\'m safer in here than you are out there."'));}
+  if(told2!=='desk'&&at(195.6,2,1.1)){told2='desk';page('KEY BOOK','CAR WM13 (front of station)\nKeys returned 02:10.\nKept in: ARMOURY CABINET.\n\nArmoury code: ask Sgt Doyle.');}else if(told2==='desk'&&!at(195.6,2,2))told2='';
+  if(!Q.code&&at(193.8,-8,1.1)){Q.code=1;beep(880,.14,.2);save();page("SERGEANT DOYLE'S NOTE","Armoury code: 4417.\n\nIf you're reading this, I've nodded off.\n\nDon't wake me. Don't let me near the others.\n\nThe man from under the viaduct is at St Nite's. Nobody lets him out.");}
+  if(!Q.code&&at(200,-11.2,.8))tell('arm','The armoury is locked. It has a keypad.',1);
+  else if(!Q.shot&&at(197.4,-16.4,1.2)){Q.shot=1;guns[1].have=true;guns[1].ammo=guns[1].mag;ui();beep(660,.2,.25);el('msg').textContent='A shotgun. Hold the weapon button to choose it.';save();}
+  else if(!Q.ckeys&&at(202.6,-16,1.2)){
+    if(!Q.shot){tell('first','Take the shotgun before you touch anything noisy.');}
+    else{Q.ckeys=1;beep(660,.2,.25);el('msg').textContent='Car keys: WM13. ...The cabinet was alarmed.';save();}}
+  else if(at(200,7.2,.9)){leaveStation();return;}
+  else wardTold='';
+}
 function resetZombie(){wz.alive=false;wz.g.visible=false;wz.pool=null;wz.chest.set(0,1.4,-99);}
 function wakeZombie(){
   const z=wz;z.alive=true;z.g.visible=true;z.g.position.set(119.2,0,-1.2);z.g.rotation.y=Math.PI;z.hp=z.sh.hp;z.crawl=false;z.neck.visible=true;z.neckStump.visible=false;z.limbHp=[45,45,45,45];
@@ -2396,22 +2483,23 @@ function leaveWard(){
   busy=true;el('fade').style.opacity=1;
   setTimeout(()=>{
     guns[0].ammo=guns[0].mag;ui();
-    ward=false;indoors=false;Q.ward=1;scene.add(player);dress(true);resetZombie();
+    ward=false;indoors=false;Q.ward=1;Q.zone=0;scene.add(player);dress(true);resetZombie();
     debris.splice(0).forEach(d=>d.part.parent&&d.part.parent.remove(d.part));splats.forEach(m=>{m.visible=false;scene.add(m);});
     player.position.set(2.7,0,28.6);player.rotation.y=Math.PI;camX=2.7;camZ=28.6;yaw=0;pitch=0;lock=true;busy=false;
     zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=25+k*9;});
-    el('fade').style.opacity=0;el('msg').textContent='The doors lock behind you. Get to the 52.';save();
-    page('OUTSIDE',"Rain. No cars moving. No dawn.\n\nIn your pocket there is a bus ticket, with your own handwriting on the back:\n\n\"GET THE 52. DON'T TRUST THE DARK.\"");
+    el('fade').style.opacity=0;el('msg').textContent='The doors lock behind you.';save();
+    page('OUTSIDE',"Rain. No cars moving. No dawn.\n\nAmara said: Nite Street police station. Guns, and cars.\n\nIt's at the far end of the road, past the terraces. Look for the blue lights.");
   },500);
 }
-function wardRespawn(){if(Q.wkey)guns[0].ammo=6;ui();arrive(ZONES[Q.zone].at[0],ZONES[Q.zone].at[1],0);}
+function wardRespawn(){if(Q.wkey&&Q.zone!==5)guns[0].ammo=6;ui();arrive(ZONES[Q.zone].at[0],ZONES[Q.zone].at[1],0);}
 /* each area: where you arrive, how it is lit */
 const ZONES=[
  {at:[-.9,5],amb:.62,bg:0x03040a,fog:[7,24],lights:[[0,3.6,4,0xd8f0e8,.9],[0,3.6,-5,0xd8f0e8,.8],[0,3.4,-19,0x9ab0ff,.5],[-5,2.6,-8,0xffc870,.9],[5,3.6,-16,0xc8e0ff,.65]]},
  {at:[40,7],amb:.22,bg:0x010204,fog:[4,17],lights:[[40,5,7,0x6a8aff,.35],[40,2.5,-7.6,0x3dff8a,.45],[40,3,0,0x000000,0],[40,3,0,0x000000,0],[40,3,0,0x000000,0]]},
  {at:[86,6],amb:.36,bg:0x04050c,fog:[9,28],lights:[[76,2.8,6.4,0x6a8aff,.8],[81.4,2.4,-5,0xffc870,.9],[86,3.2,-1.8,0xffe0a0,1],[80,2.6,-8.6,0x6a80ff,.6],[75,3.6,-2,0xc8e0ff,.25]]},
  {at:[120,5.6],amb:.2,bg:0x020203,fog:[5,20],lights:[[120,3.5,5,0xff8a5a,.55],[115,3.4,-1,0x6affd0,.55],[120,3.5,-14,0xff3a2a,.6],[120,3.5,-5,0xff8a5a,.3],[120,3,0,0x000000,0]]},
- {at:[160,5.5],amb:.72,bg:0x07093a,fog:[10,34],lights:[[160,4,6,0xffc870,.9],[163,4,-3,0x4a7aff,.7],[157,4,-9,0x8fa2ff,.5],[160,4,-17,0xffb860,.7],[160,3,0,0x000000,0]]}];
+ {at:[160,5.5],amb:.72,bg:0x07093a,fog:[10,34],lights:[[160,4,6,0xffc870,.9],[163,4,-3,0x4a7aff,.7],[157,4,-9,0x8fa2ff,.5],[160,4,-17,0xffb860,.7],[160,3,0,0x000000,0]]},
+ {at:[200,5.6],amb:.3,bg:0x020308,fog:[7,25],lights:[[200,3.6,4,0x8fb0ff,.6],[194.5,3.4,2,0xffc870,.55],[193,3,-8,0xc8e0ff,.55],[206,3.4,0,0x6a8aff,.8],[200,3.4,-15.5,0xff6a4a,.5]]}];
 function lightZone(){
   const z=ZONES[Q.zone],on=Q.power&&(Q.zone===2||Q.zone===3);
   wardAmb.intensity=z.amb+(on?.28:0);hosp.background.setHex(z.bg);hosp.fog.color.setHex(z.bg);hosp.fog.near=z.fog[0];hosp.fog.far=z.fog[1]+(on?6:0);
@@ -2432,6 +2520,7 @@ function goZone(n,x,z,face,msg){
   setTimeout(()=>{Q.zone=n;busy=false;arrive(x===undefined?ZONES[n].at[0]:x,z===undefined?ZONES[n].at[1]:z,face);el('fade').style.opacity=0;if(msg)el('msg').textContent=msg;save();},450);
 }
 function wardObjective(){
+  if(Q.zone===5)return Q.ckeys?'> Get out the way you came in':Q.shot?'> Take the car keys':Q.code?'> Open the armoury':Q.cell?"> Search the sergeant's office":'> Search the station';
   if(Q.zone===1)return Q.torch?'> Go down to reception':'> Too dark. Find a light';
   if(Q.zone===3)return !Q.power?'> Start the generator':!Q.wzed?'> Something is awake. Stop it':'> Go back up to reception';
   if(Q.zone===4)return '> Get to the gate';
@@ -2450,7 +2539,7 @@ let paperRead=0;
 function nurseTalk(){
   if(!Q.nurse){page('NURSE AMARA','"Stay there. Don\'t come any closer."\n\n"...Danny? Bed twelve? You\'re AWAKE. Nobody wakes up."',()=>page('NURSE AMARA','"Forty-one days. Everyone who slept after you woke up wrong. All except you."\n\n"The front doors are electric and the power\'s dying. The generator is in the basement."',()=>page('NURSE AMARA','"I\'m not opening this door. Not to you."\n\n"Take the stairs on the left. And Danny... whatever you hear down there, it isn\'t me."',()=>{Q.nurse=1;beep(660,.2,.2);el('msg').textContent='She slides a key under the door: BASEMENT.';save();})));}
   else if(!Q.power)page('NURSE AMARA','"The basement. Across the room. Please hurry."');
-  else page('NURSE AMARA','"The doors have power. Go. Get the 52 and don\'t stop for anyone."\n\n"If you fall asleep out there... I don\'t think you\'ll wake up as you."');
+  else page('NURSE AMARA','"The doors have power. Go to Nite Street police station. They had guns, and cars."\n\n"If you fall asleep out there... I don\'t think you\'ll wake up as you."');
 }
 function wardQuest(t){
   const p=player.position,at=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r,Z=Q.zone;
@@ -2458,8 +2547,11 @@ function wardQuest(t){
   [fileItem,cardItem,clothesItem,torchItem,ammoItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.06;o.g.rotation.y=t*1.6;});
   /* the torch follows where you face (or aim) */
   const a=armed()?yaw+Math.PI:player.rotation.y,dx=Math.sin(a),dz=Math.cos(a);
+  noteItem.g.visible=!Q.code;shotItem.g.visible=!Q.shot;keysItem.g.visible=!Q.ckeys;
+  [noteItem,shotItem,keysItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.06;o.g.rotation.y=t*1.6;});
   torchLight.intensity=Q.torch&&Z!==4?(Z===0?.35:Z===2?.8:2.1):0;torchLight.position.set(p.x+dx*.3,p.y+1.7,p.z+dz*.3);torchLight.target.position.set(p.x+dx*7,p.y+.9+(armed()?pitch*6:0),p.z+dz*7);
   if(busy)return;
+  if(Z===5){stationQuest(p,at);return;}
   if(Z===0){
     if(!Q.wfile&&at(-4.8,-7.4,1.5)){Q.wfile=1;beep(880,.14,.2);save();
       page('PATIENT FILE - BED 12',"Name: Daniel 'Danny' Cole.\nFound unconscious under the Nite Street viaduct.\nDays asleep: 41.\n\nHe was the FIRST. Every case since began within a mile of him.\n\nHis clothes are bagged in locker 12.\n\nThe officer guarding him is on Ward 14. He holds the only keycard.\n\nDo NOT let him leave.");}
