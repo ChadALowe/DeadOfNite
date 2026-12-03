@@ -2147,7 +2147,7 @@ function cancelBus(){countdown=0;busT=-1;told='';parkBus(false);placeBus(null);}
 el('stay').onclick=()=>{say('The engine idles. Take a look around while you can.');setMode('play');};
 el('again').onclick=()=>{wiping=true;try{localStorage.removeItem(SAVE);}catch(e){}location.reload();};
 questSave=()=>Object.assign({},Q,{time:Math.round(Q.time)});
-questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);dress(!!(Q.ward||Q.dressed));showObjective();};
+questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);if(Q.done&&!Q.ckeys)Q.done=0;   /* a save that finished the old bus escape carries on to the station */dress(!!(Q.ward||Q.dressed));showObjective();};
 showObjective();
 
 /* ---------- chapter one: Ward 12 ---------- */
