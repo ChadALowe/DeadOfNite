@@ -1,0 +1,19 @@
+# Dead of Nite
+
+A PS1-style survival horror game that runs in the browser, built to play on a phone.
+Walk a rainy night-time town, collect drinks and weapons, and survive the zombies.
+
+## Play
+Open `index.html` in a browser. It needs an internet connection to load Three.js from cdnjs.
+
+## Controls
+| Action | Touch | Keyboard |
+|---|---|---|
+| Walk / run | Joystick (push fully forward to run) | WASD or arrows |
+| Look / aim | Drag the screen, or drag from FIRE | Mouse drag |
+| Shoot | FIRE | Space |
+| Draw / holster | Tap a weapon slot | 1, 2, 3 or Q |
+| Reload | RELOAD | R |
+| Switch shoulder | SIDE | V |
+
+All textures, models and sounds are generated in code.
