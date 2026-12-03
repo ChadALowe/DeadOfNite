@@ -1236,7 +1236,38 @@ const held=[
     guard(.044,.002,.07);
   })];
 const flash=mesh(new THREE.IcosahedronGeometry(.13,0),glow({color:0xffe28a,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}),0,-.26,.05,holder);flash.visible=false;
+/* the gown's skirt and wristband, only worn in hospital */
+const gownTex=tex(64,64,g=>{box2(g,'#a9c4d6',0,0,64,64);for(let y=3;y<64;y+=8)for(let x=(y%16)/2;x<64;x+=8){box2(g,'#6d8fae',x,y,2,2);box2(g,'#8aa8c2',x+1,y+2,1,1);}for(let x=5;x<64;x+=13)box2(g,'#93b0c6',x,0,2,64);
+  box2(g,'#5d7c9a',0,0,2,64);box2(g,'#5d7c9a',62,0,2,64);[10,30].forEach(y=>{box2(g,'#eef4f8',0,y,6,2);box2(g,'#eef4f8',58,y,6,2);});box2(g,'#7d9cb8',26,0,12,3);});
+const gownM=lit({map:gownTex,side:THREE.DoubleSide}),sockM=lit({color:0x6a7480});
+const skirt=loft([[.1,.185,.13],[-.1,.225,.16],[-.3,.235,.17],[-.45,.25,.18]],gownM,hips,0,0,0,10);skirt.visible=false;
+const band=box(.095,.045,.095,lit({color:0xf4f6fa,emissive:0x303038}),0,-.24,0,armR[1]);band.visible=false;
+/* the duty belt and holster, and where each gun rides when it is not in your hands */
+const gear=new THREE.Group();gear.visible=false;hips.add(gear);
+const strap=lit({color:0x17141a,emissive:0x050406}),hide=lit({color:0x241c20,emissive:0x080506});
+loft([[.075,.2,.14],[.02,.203,.143]],strap,gear,0,0,0,10);box(.07,.05,.02,lit({color:0xb8a060}),0,.048,.145,gear);
+box(.05,.12,.07,hide,-.215,-.01,.01,gear);box(.1,.25,.13,hide,-.255,-.15,0,gear);box(.108,.03,.138,strap,-.255,-.03,0,gear);
+const stowed=held.map((m,i)=>{const w=new THREE.Group(),c=m.clone();c.visible=true;c.position.y=.36;c.scale.setScalar(1);w.add(c);w.visible=false;
+  if(i===0){w.position.set(-.262,-.025,-.058);w.scale.setScalar(1.18);gear.add(w);}
+  else{c.position.y=.53;w.position.set(0,.34,i===1?-.205:-.245);w.rotation.z=Math.PI+(i===1?-.62:.62);w.rotation.y=Math.PI/2*0;chest.add(w);}
+  return w;});
 const ghost=player.clone();mirror.add(ghost);
+const wardrobe=(()=>{
+  const list=[];
+  const meshes=root=>{const out=[];root.traverse(o=>{if(o.isMesh)out.push(o);});return out;};
+  const mine=meshes(player),theirs=meshes(ghost);
+  const under=(o,p)=>o.parent===p;
+  mine.forEach((o,i)=>{const m=o.material;let g=null;
+    if(m===jacket)g=gownM;
+    else if(m===sleeve)g=under(o,armL[0])||under(o,armR[0])?gownM:skin;
+    else if(m===trousers)g=under(o,hips)||under(o,legL[0])||under(o,legR[0])?gownM:skin;
+    else if(m===boot)g=sockM;
+    if(g)list.push([o,theirs[i],m,g]);
+    if(o===skirt||o===band)list.push([o,theirs[i],null,null]);
+    if(m===pouch)list.push([o,theirs[i],'hide',null]);});
+  return list;})();
+function dress(clothed){wardrobe.forEach(([a,b,worn,gown])=>[a,b].forEach(o=>{
+  if(worn===null)o.visible=!clothed;else if(worn==='hide')o.visible=clothed;else o.material=clothed?worn:gown;}));}
 function sync(a,b){b.position.copy(a.position);b.rotation.copy(a.rotation);b.scale.copy(a.scale);b.visible=a.visible;a.children.forEach((c,i)=>sync(c,b.children[i]));}
 
 /* ---------- laundromat interior ---------- */
@@ -1401,6 +1432,7 @@ function ui(){
   slotEls.forEach((o,i)=>o.label.textContent=guns[i].name);
   el('ammo').textContent=kills?'KILLS '+kills:'';
   held.forEach((m,i)=>m.visible=i===cur);
+  gear.visible=guns[0].have;stowed.forEach((w,i)=>w.visible=guns[i].have&&i!==cur);
 }
 function equip(i){const was=cur;cur=i;reloading=0;cool=.2;if(i<0)firing=false;else if(was<0){pitch=0;if(!indoors)yaw=yaw||0;}ui();}
 function swap(){let i=cur;do{i++;if(i>=guns.length){i=-1;break;}}while(!guns[i].have);equip(i);}
@@ -1984,7 +2016,7 @@ addEventListener('pagehide',()=>{if(started)save();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save();});
 
 /* ---------- the way out: key -> fuse, plus a token, then call Bus 52 and survive until it arrives ---------- */
-const Q={seen2:0,seen:0,key:0,fuse:0,token:0,done:0,time:0,ward:0,wfile:0,wkey:0,wzed:0};
+const Q={dressed:0,seen2:0,seen:0,key:0,fuse:0,token:0,done:0,time:0,ward:0,wfile:0,wkey:0,wzed:0};
 const BUS_WAIT=45;
 let countdown=0,busT=-1,told='',busClear=false;
 const amber=()=>glow({color:0xfff27a});
@@ -2088,7 +2120,7 @@ function cancelBus(){countdown=0;busT=-1;told='';parkBus(false);placeBus(null);}
 el('stay').onclick=()=>{say('Bus 52 drives off without you.');setMode('play');};
 el('again').onclick=()=>{wiping=true;try{localStorage.removeItem(SAVE);}catch(e){}location.reload();};
 questSave=()=>Object.assign({},Q,{time:Math.round(Q.time)});
-questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);showObjective();};
+questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);dress(!!(Q.ward||Q.dressed));showObjective();};
 showObjective();
 
 /* ---------- chapter one: Ward 12 ---------- */
@@ -2170,6 +2202,18 @@ const fileItem=thing(-4.8,1.35,-8.2,hosp,g=>{box(.4,.05,.52,amber(),0,0,0,g);hal
 const cardItem=thing(6,1.15,-14.8,hosp,g=>{box(.34,.22,.04,amber(),0,0,0,g);box(.1,.1,.05,lit({color:0x1c4a9a}),-.08,0,0,g);halo2(g);});
 wz=makeZombie(0);hosp.add(wz.g);wz.g.traverse(o=>{if(o.isMesh)o.userData.zk=6;});wz.chest.set(0,1.4,-99);
 
+/* patient property: your own clothes are bagged in locker 12 */
+{
+const door=(n,mine)=>glow({color:0xb0b8c4,map:tex(32,80,g=>{box2(g,mine?'#7a96b4':'#62788c',0,0,32,80);box2(g,'#2a3844',0,0,2,80);box2(g,'#2a3844',30,0,2,80);for(let y=8;y<22;y+=4)box2(g,'#2a3844',7,y,18,2);box2(g,'#e8ece8',7,28,18,12);text(g,n,16,35,10,'#111',16);box2(g,'#d8dce4',24,46,3,10);if(mine){box2(g,'#ffe14a',4,62,24,10);text(g,'BED 12',16,68,7,'#111',22);}})});
+const shell=lit({color:0x54687a,emissive:0x070a0e});
+[['10',-6.6],['11',-5.55],['12',-4.5]].forEach((l,i)=>{box(1,2.7,.45,shell,l[1],1.35,-10.74,hosp);plane(.96,2.62,door(l[0],i===2),l[1],1.35,-10.505,hosp);});
+}
+wardSolids.push([-6.6,-10.8,.45],[-5.55,-10.8,.45],[-4.5,-10.8,.45]);
+const clothesItem=thing(-4.5,1.5,-10.3,hosp,g=>{box(.3,.3,.04,amber(),0,0,0,g);halo2(g);});
+function getDressed(){
+  Q.dressed=1;busy=true;letGo();el('fade').style.opacity=1;beep(300,.15,.15);
+  setTimeout(()=>{dress(true);el('fade').style.opacity=0;busy=false;lock=true;el('msg').textContent='Your own clothes. The jacket still smells of rain.';save();},600);
+}
 /* story pages */
 const noteEl=document.createElement('div');
 noteEl.id='note';noteEl.style.cssText='position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#000c;padding:18px;box-sizing:border-box';
@@ -2184,15 +2228,15 @@ function wakeZombie(){
   z.limbs.forEach(l=>l.forEach(j=>j.visible=true));z.stumps.forEach(l=>l.forEach(j=>j.visible=false));z.body.position.set(0,0,0);z.body.rotation.set(0,0,0);z.fall=0;z.hurtT=0;z.cool=1;z.swing=0;z.speed=.75*z.sh.sp;z.phase=0;z.chest.set(0,1.4,-4);
 }
 function enterWard(){
-  ward=true;indoors=true;busy=false;hosp.add(player);player.position.set(-.9,0,5);player.rotation.y=Math.PI;yaw=0;pitch=0;lock=true;
+  ward=true;indoors=true;busy=false;hosp.add(player);dress(!!Q.dressed);player.position.set(-.9,0,5);player.rotation.y=Math.PI;yaw=0;pitch=0;lock=true;
   resetZombie();if(Q.wkey&&!Q.wzed)wakeZombie();
   el('msg').textContent='Joystick to walk. Drag elsewhere to look.';showObjective();
-  if(!Q.wfile&&!Q.wkey)page('BIRMINGHAM. NIGHT.',"You wake up in a hospital bed.\n\nThe monitor is still beeping. The corridor lights are failing. Nobody comes when you call.\n\nThe band on your wrist says: BED 12.\n\nYou don't remember how you got here.");
+  if(!Q.wfile&&!Q.wkey)page('BIRMINGHAM. NIGHT.',"You wake up in a hospital bed.\n\nYou are wearing a thin gown. The monitor is still beeping. The corridor lights are failing. Nobody comes when you call.\n\nThe band on your wrist says: BED 12.\n\nYou don't remember how you got here.");
 }
 function leaveWard(){
   busy=true;el('fade').style.opacity=1;
   setTimeout(()=>{
-    ward=false;indoors=false;Q.ward=1;scene.add(player);resetZombie();
+    ward=false;indoors=false;Q.ward=1;scene.add(player);dress(true);resetZombie();
     debris.splice(0).forEach(d=>d.part.parent&&d.part.parent.remove(d.part));splats.forEach(m=>{m.visible=false;scene.add(m);});
     player.position.set(2.7,0,28.6);player.rotation.y=Math.PI;camX=2.7;camZ=28.6;yaw=0;pitch=0;lock=true;busy=false;
     zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=6+k*2;});
@@ -2203,6 +2247,7 @@ function leaveWard(){
 function wardRespawn(){player.position.set(-.9,0,5);yaw=0;resetZombie();if(Q.wkey&&!Q.wzed)wakeZombie();}
 function wardObjective(){
   if(Q.wkey&&!Q.wzed)return '> Something is awake. Stop it';
+  if(!Q.dressed&&(Q.wfile||Q.wkey))return '> Get dressed (locker 12, nurse station)';
   if(Q.wkey)return '> Get out through the EXIT';
   if(Q.wfile)return '> Find a keycard (try Ward 14)';
   return Q.seen2?'> The exit is locked. Search the ward':'> Find a way out';
@@ -2210,16 +2255,17 @@ function wardObjective(){
 let wardTold='';
 function wardQuest(t){
   const p=player.position,at=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r;
-  fileItem.g.visible=!Q.wfile;cardItem.g.visible=!Q.wkey;
-  [fileItem,cardItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.06;o.g.rotation.y=t*1.6;});
+  fileItem.g.visible=!Q.wfile;cardItem.g.visible=!Q.wkey;clothesItem.g.visible=!Q.dressed;
+  [fileItem,cardItem,clothesItem].forEach((o,i)=>{o.g.position.y=o.y+Math.sin(t*2+i)*.06;o.g.rotation.y=t*1.6;});
   if(busy)return;
   if(!Q.wfile&&at(-4.8,-7.4,1.5)){Q.wfile=1;beep(880,.14,.2);save();
-    page('PATIENT FILE - BED 12',"Found unconscious under the Nite Street viaduct.\n\nDays asleep: 41.\n\nHe was the FIRST. Every case since began within a mile of him.\n\nThe officer guarding him is on Ward 14. He holds the only keycard.\n\nDo NOT let him leave.");}
+    page('PATIENT FILE - BED 12',"Found unconscious under the Nite Street viaduct.\n\nDays asleep: 41.\n\nHe was the FIRST. Every case since began within a mile of him.\n\nHis clothes are bagged in locker 12.\n\nThe officer guarding him is on Ward 14. He holds the only keycard.\n\nDo NOT let him leave.");}
+  if(!Q.dressed&&at(-4.5,-9.9,.9)){getDressed();return;}
   if(!Q.wkey&&at(6.1,-14.9,1.4)){Q.wkey=1;guns[0].have=true;arms[0].g.visible=false;ui();wakeZombie();beep(660,.2,.25);groan(.4);save();
-    el('msg').textContent='Keycard and pistol. Tap the weapon button. Something is moving in the corridor..';}
+    el('msg').textContent='Keycard, pistol and holster. Tap the weapon button. Something is moving..';}
   if(at(0,-21.2,1.5)){
-    if(Q.wkey&&Q.wzed){leaveWard();return;}
-    const why=!Q.wkey?'Locked. The reader wants a staff keycard.':'No time. It is right behind you.';
+    if(Q.wkey&&Q.wzed&&Q.dressed){leaveWard();return;}
+    const why=!Q.wkey?'Locked. The reader wants a staff keycard.':!Q.wzed?'No time. It is right behind you.':'You can\'t go out in that rain in a gown.';
     if(!Q.wkey)Q.seen2=1;if(wardTold!==why){wardTold=why;el('msg').textContent=why;beep(150,.2,.2);}
   }else wardTold='';
 }

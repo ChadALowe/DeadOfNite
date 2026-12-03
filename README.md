@@ -23,7 +23,7 @@ All textures, models and sounds are generated in code.
 
 ## Story
 
-You wake in St Nite's Hospital with no memory. Chapter one: read your file, find the keycard on Ward 14,
+You wake in St Nite's Hospital with no memory. Chapter one: read your file, get out of your gown at locker 12, find the keycard on Ward 14,
 stop what wakes up, and get out onto the street. NEW GAME starts from the hospital.
 
 ## Getting out
