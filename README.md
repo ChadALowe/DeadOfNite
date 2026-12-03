@@ -21,6 +21,11 @@ Open `index.html` in a browser. It needs an internet connection to load Three.js
 
 All textures, models and sounds are generated in code.
 
+## Story
+
+You wake in St Nite's Hospital with no memory. Chapter one: read your file, find the keycard on Ward 14,
+stop what wakes up, and get out onto the street. NEW GAME starts from the hospital.
+
 ## Getting out
 
 Check the Bus 52 stop, find the fuse box key, take a fuse from the box in the back alley, find a bus token,
