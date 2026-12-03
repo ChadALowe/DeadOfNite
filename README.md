@@ -1,7 +1,8 @@
 # Dead of Nite
 
 A PS1-style survival horror game that runs in the browser, built to play on a phone.
-Walk a rainy night-time town, collect drinks and weapons, and survive the zombies.
+Walk a rainy night in modern Birmingham: the high street, the back entry, Willow Park, the petrol and police
+stations and the terraces of Nite Terrace. Collect drinks and weapons, and survive the zombies.
 
 ## Play
 Open `index.html` in a browser. It needs an internet connection to load Three.js from cdnjs.
