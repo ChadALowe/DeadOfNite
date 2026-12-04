@@ -353,7 +353,7 @@ function vehicle(o,x,y,z,turn,target){
   const L=o.body[o.body.length-1][0]-o.body[0][0],x0=o.body[0][0],x1=x0+L,W=Math.max(...o.body.map(b=>b[2]))*2,H=Math.max(...o.cab.map(c=>c[1]),...o.body.map(b=>b[1]));
   const arch=o.wheelR+.1,sill=o.sill,mid=1,parts=[];
   const group=new THREE.Group();group.position.set(x,y,z);group.rotation.y=turn;
-  const add=m=>{if(!m)return;if(target){target.add(m);}else{m.position.set(x,y+mid,z);m.rotation.y=turn;scene.add(m);}parts.push(m);};
+  const add=m=>{if(!m)return;if(target){target.add(m);}else{m.position.set(x,y+mid,z);m.rotation.y=turn;m.userData.road=y<0;scene.add(m);}parts.push(m);};
   /* an extra piece placed in the vehicle's own coordinates */
   const piece=(geo,mat,px,py,pz,ry)=>{geo.rotateY(ry||0);geo.translate(px,py-mid,pz);add(new THREE.Mesh(geo,mat));};
   const bx=(w,h,d,mat,px,py,pz)=>piece(new THREE.BoxGeometry(w,h,d),mat,px,py,pz);
@@ -1096,7 +1096,7 @@ box(.5,.1,.15,glow({color:0xe8f0ff}),2.7,2.99,31.85);
     const m=o.material,p=o.position;
     if(!o.isMesh||o===sky||o===marker||o.userData.moving||o.children.length||Array.isArray(m)||m.transparent||!(m.isMeshLambertMaterial||m.isMeshBasicMaterial))return;
     if(p.z<0&&Math.abs(p.x-(-18))<4.6)return;   /* the laundromat front is hidden while you look out of it */
-    const key=[m.type,m.map?m.map.uuid:'-',m.emissive?m.emissive.getHex():0,m.side,m.alphaTest,m.fog,p.y>.2,Math.floor((p.x+12)/24),p.z<-4?0:p.z<16?1:2].join('|');
+    const key=[m.type,m.map?m.map.uuid:'-',m.emissive?m.emissive.getHex():0,m.side,m.alphaTest,m.fog,p.y>.2,!!o.userData.road,Math.floor((p.x+12)/24),p.z<-4?0:p.z<16?1:2].join('|');
     if(!buckets.has(key))buckets.set(key,[]);
     buckets.get(key).push(o);
   });
@@ -1114,16 +1114,18 @@ box(.5,.1,.15,glow({color:0xe8f0ff}),2.7,2.99,31.85);
     const g=new THREE.BufferGeometry();
     [['position',pos,3],['normal',nor,3],['uv',uv,2],['color',col,3]].forEach(a=>g.setAttribute(a[0],new THREE.Float32BufferAttribute(a[1],a[2])));
     const mat=ps1(list[0].material.clone());mat.color.setHex(0xffffff);mat.vertexColors=true;
-    const big=new THREE.Mesh(g,mat);big.userData={merged:true,mirror:list[0].position.y>.2};scene.add(big);
+    const big=new THREE.Mesh(g,mat);big.userData={merged:true,mirror:list[0].position.y>.2,road:list[0].userData.road};scene.add(big);
   });
 })();
 
 /* ---------- wet reflections: upside-down copy under see-through ground ---------- */
 const mirror=new THREE.Group();mirror.scale.y=-1;
+/* the road is 0.2 below the pavement, so things standing on it are reflected 0.4 lower, or the copy shows through their wheels */
+const ROAD_DROP=.4;
 let getawayGhost=null;
-scene.children.filter(o=>o.isMesh&&o!==sky&&(o.userData.merged?o.userData.mirror:o.position.y>.2)).forEach(o=>mirror.add(o.clone()));
+scene.children.filter(o=>o.isMesh&&o!==sky&&(o.userData.merged?o.userData.mirror:o.position.y>.2)).forEach(o=>{const c=o.clone();if(o.userData.road)c.position.y+=ROAD_DROP;mirror.add(c);});
 scene.add(mirror);
-getawayGhost=getaway.clone();mirror.add(getawayGhost);
+getawayGhost=getaway.clone();getawayGhost.position.y+=ROAD_DROP;mirror.add(getawayGhost);
 
 /* ---------- rain ---------- */
 const N=700,drops=[],rp=new Float32Array(N*6);
@@ -1986,7 +1988,7 @@ function walk(t){
     if(!indoors&&p.z<.15&&p.z>-.6&&Math.abs(p.x+15.2)<.8)travel(true);
     else if(indoors&&!ward&&p.z<-3.35&&Math.abs(p.x+1.85)<.8)travel(false);
   }
-  sync(player,ghost);
+  sync(player,ghost);if(!indoors&&!ward)ghost.position.y-=2*ground(p.z);
   items.forEach(i=>{if(i.g.visible&&!ward&&!!i.room===indoors&&Math.hypot(p.x-i.g.position.x,p.z-i.g.position.z)<1.15){
     i.g.visible=false;got++;document.getElementById('hud').textContent='ITEMS '+got+'/'+items.length;
     document.getElementById('msg').textContent=got===items.length?'All collected. Time to walk home..':'Got: '+i.name;}});
@@ -2160,7 +2162,7 @@ const busGhost=bus.clone();mirror.add(busGhost);
 /* the bus stops with its front door level with the stop, at x 31 */
 const BUS_X=26.6,busSolids=[-4.5,-3,-1.5,0,1.5,3,4.5].map(x=>[BUS_X+x,9.4,1.35]);
 function parkBus(on){busSolids.forEach(o=>{const i=solids.indexOf(o);if(on&&i<0)solids.push(o);if(!on&&i>=0)solids.splice(i,1);});}
-function placeBus(x){bus.position.set(x,-.2,9.4);bus.visible=busGhost.visible=x!==null;if(x!==null)busGhost.position.copy(bus.position);}
+function placeBus(x){bus.position.set(x,-.2,9.4);bus.visible=busGhost.visible=x!==null;if(x!==null){busGhost.position.copy(bus.position);busGhost.position.y+=ROAD_DROP;}}
 placeBus(null);
 const near=(x,z,r)=>!indoors&&Math.hypot(player.position.x-x,player.position.z-z)<r;
 const say=m=>{el('msg').textContent=m;};
@@ -2748,11 +2750,12 @@ function updateWard(t,dt){
 }
 
 /* ---------- the escape: engine, gate, drift, one very unlucky zombie ---------- */
-const HIT=[25.4,12.75],CAR_TAIL=2.65;
+const HIT=[25.6,12.95],CAR_TAIL=2.65;
 const CAR_SOLIDS=solids.filter(o=>o[1]>22&&o[1]<24&&o[0]>66&&o[0]<71);
 function parkCar(on){
   CAR_SOLIDS.forEach(o=>{const i=solids.indexOf(o);if(on&&i<0)solids.push(o);if(!on&&i>=0)solids.splice(i,1);});
   [getaway,getawayGhost].forEach(g=>{g.visible=on;g.position.set(68.4,-.2,23.1);g.rotation.set(0,.12,0);});
+  getawayGhost.position.y+=ROAD_DROP;
 }
 /* quarantine gate across the road: you walk round it on the way out, and drive through it on the way back */
 const gateProp=new THREE.Group();scene.add(gateProp);
@@ -2828,7 +2831,7 @@ function startEscape(){
 function cineStep(dt){
   const c=cine;cineUi.style.display='block';
   /* time slows as the back end swings round */
-  c.t+=dt*(c.t>7.55&&c.t<8.35?.38:1);
+  if(c.freeze>0)c.freeze-=dt;else c.t+=dt*(c.t>7.55&&c.t<8.45?.3:1);
   const t=c.t,once_=(id,at,fn)=>{if(t>=at&&!c.done[id]){c.done[id]=1;fn();}},say_=m=>el('cineSay').textContent=m;
   /* the car */
   const p=route(t),q=route(t+.08),vx=q[0]-p[0],vz=q[1]-p[1],speed=Math.hypot(vx,vz)/.08;
@@ -2837,7 +2840,7 @@ function cineStep(dt){
   head+=drift;
   getaway.position.set(p[0],-.2,p[1]);getaway.rotation.set(drift*.04,head,0);
   if(t>1.5&&t<2.6){getaway.position.y+=Math.sin(t*70)*.015;}
-  getawayGhost.position.copy(getaway.position);getawayGhost.rotation.copy(getaway.rotation);
+  getawayGhost.position.copy(getaway.position);getawayGhost.position.y+=ROAD_DROP;getawayGhost.rotation.copy(getaway.rotation);
   beams.visible=t>1.5;
   /* sounds */
   once_('a',.25,()=>{say_('Come on...');beep(70,.35,.25);});
@@ -2854,14 +2857,22 @@ function cineStep(dt){
   if(c.hit){const k=t-c.hit;
     gateHalves.forEach(h=>{h.g.position.set(48-Math.min(3.5,k*7),Math.max(0,Math.sin(Math.min(1,k*1.2)*Math.PI))*.9,h.z+h.side*Math.min(2.2,k*3.5));h.g.rotation.y=h.side*Math.min(1.9,k*4.2);h.g.rotation.z=-Math.min(1.45,k*1.6);});syncGate();
     planks.forEach(m=>{const v=m.userData.v;if(m.position.y<=.06&&v[1]<0)return;m.position.x+=v[0]*dt;m.position.y=Math.max(.06,m.position.y+v[1]*dt);m.position.z+=v[2]*dt;v[1]-=13*dt;m.rotation.x+=dt*9;m.rotation.z+=dt*7;});}
-  /* the unlucky one: stands in the road, turns, and flies */
-  const z=zombies[0],o=z.g.position;
-  if(!c.done.bang){z.g.rotation.y=Math.PI/2;z.neck.rotation.set(0,0,.3+Math.sin(t*3)*.1);z.arms.forEach((a,i)=>a[0].rotation.x=-1.2-ease(t,6.6,7.8)*.5+Math.sin(t*4+i)*.1);}
-  const rear=(o.x-p[0])*Math.cos(head)-(o.z-p[1])*Math.sin(head),side=(o.x-p[0])*Math.sin(head)+(o.z-p[1])*Math.cos(head);
-  if(!c.done.bang&&t>7.3&&((rear<CAR_TAIL+.25&&Math.abs(side)<1.55)||t>8))once_('bang',0,()=>{c.hitAt=t;say_('');if(ac){thud(180,.8,1);thud(900,.25,.5);}groan(.6);c.fly=t;splat(o.x,o.z,1.1);});
-  if(c.fly){const k=t-c.fly,air=Math.min(k,1.05);
-    o.x=HIT[0]-air*5.6;o.z=HIT[1]-air*3.8;o.y=Math.max(0,air*5.6-air*air*5.3);
-    z.body.rotation.x=-Math.min(1.55,k*5)-Math.sin(Math.min(1,k/1.05)*Math.PI)*1.3;z.body.rotation.z=Math.sin(Math.min(1,k/1.05)*Math.PI)*.8;z.body.position.y=.15;
+  /* the unlucky one: turns to the car, gets caught by the back end, is carried, then flies */
+  const z=zombies[0],o=z.g.position,hc=Math.cos(head),hs=Math.sin(head);
+  /* where it is as the car sees it: along (towards the tail) and across */
+  const along=(o.x-p[0])*hc-(o.z-p[1])*hs,across=(o.x-p[0])*hs+(o.z-p[1])*hc;
+  if(!c.done.bang){z.g.rotation.y=Math.PI/2*(1-ease(t,6.9,7.5));z.neck.rotation.set(0,0,.3+Math.sin(t*3)*.1);z.arms.forEach((a,i)=>a[0].rotation.x=-1.2-ease(t,6.6,7.8)*.5+Math.sin(t*4+i)*.1);
+    if(t>7.3&&((along<CAR_TAIL+.05&&Math.abs(across)<1.4)||t>8.1))once_('bang',0,()=>{say_('');if(ac){thud(180,.8,1);thud(900,.25,.5);}groan(.6);splat(o.x,o.z,1.1);
+      c.hitT=t;c.freeze=.16;c.grab=[Math.min(CAR_TAIL,along),Math.max(-1.1,Math.min(1.1,across))];});}
+  if(c.done.bang&&!c.fly){
+    /* folded over the boot, going wherever the car goes */
+    const[gx,gz]=c.grab,k=Math.min(1,(t-c.hitT)/.12);o.x=p[0]+hc*gx+hs*gz;o.z=p[1]-hs*gx+hc*gz;o.y=ground(o.z)+k*.25;
+    z.g.rotation.y=Math.atan2(p[0]-o.x,p[1]-o.z);z.torso.rotation.x=.2+k*1.15;z.neck.rotation.x=k*.5;z.legs.forEach((l,i)=>l[0].rotation.x=-k*(i?.5:1));
+    z.arms.forEach((a,i)=>a[0].rotation.x=-1.7-k*.6+(i?.3:0));
+    if(t-c.hitT>.38){c.fly=t;c.from=[o.x,o.y,o.z];}}
+  if(c.fly){const k=t-c.fly,air=Math.min(k,1.05),f=c.from;
+    o.x=f[0]-air*5;o.z=f[2]-air*4.2;o.y=Math.max(ground(o.z),f[1]+air*5.4-air*air*5.5);
+    z.torso.rotation.x=1.35-Math.min(1,k*4)*1.35;z.body.rotation.x=-Math.min(1.55,k*5)-Math.sin(Math.min(1,k/1.05)*Math.PI)*1.3;z.body.rotation.z=Math.sin(Math.min(1,k/1.05)*Math.PI)*.8;z.body.position.y=.15;
     z.arms.forEach((a,i)=>{a[0].rotation.x=-2.6+i*.9;a[0].rotation.z=(i?1:-1)*.8;});z.legs.forEach((l,i)=>l[0].rotation.x=(i?-.9:.6));
     once_('land',c.fly+1.05,()=>{if(ac)thud(140,.5,.7);splat(o.x,o.z,1.6);});}
   /* smoke and rubber */
@@ -2872,11 +2883,11 @@ function cineStep(dt){
       const r=marks[c.mark++%marks.length];r.visible=true;r.position.set(wx,.012+(c.mark%50)*.0001,wz);r.rotation.z=head+(drift?-drift*.5:0);});}}
   smoke.forEach(m=>{if(!m.visible)return;const a=m.userData.age+=dt;m.position.y+=dt*.9;m.scale.setScalar(.6+a*2.2);m.material.opacity=Math.max(0,.42-a*.34);if(a>1.25)m.visible=false;});
   /* cameras */
-  const at=(x,y,zz,lx,ly,lz)=>{const s=(c.hit&&t-c.hit<.45?.18:0)+(c.fly&&t-c.fly<.35?.22:0);cam.position.set(x+(Math.random()-.5)*s,y+(Math.random()-.5)*s,zz+(Math.random()-.5)*s);cam.lookAt(lx,ly,lz);camX=lx;camZ=lz;};
+  const at=(x,y,zz,lx,ly,lz)=>{const s=(c.hit&&t-c.hit<.45?.18:0)+(c.done.bang&&t-c.hitT<.35?.22:0);cam.position.set(x+(Math.random()-.5)*s,y+(Math.random()-.5)*s,zz+(Math.random()-.5)*s);cam.lookAt(lx,ly,lz);camX=lx;camZ=lz;};
   if(t<2.4)at(58.5+t*.5,2.1,16.5+t*.3,68.4,1.3,23);
   else if(t<4.5)at(73,3.8,13,p[0],1.1,p[1]);
   else if(t<6.4)at(37,1.5,10.5,Math.max(44,Math.min(52,p[0])),1.5,16);
-  else if(t<9.7)at(18+ease(t,6.4,9.7)*1.6,2.9-ease(t,6.4,9.7)*.8,6.9,(p[0]+o.x)/2,.95,(p[1]+o.z)/2);
+  else if(t<9.7){const k=ease(t,6.4,7.8);at(o.x-4.4-(1-k)*1.4,1.9+(1-k)*.7,o.z-2.5-(1-k)*1.2,o.x+.5,.95+o.y*.4,o.z+.1);}   /* stays on the zombie, close enough to see it get hit */
   else at(24.5,1.1+ease(t,9.7,12.4)*2.4,8.4,Math.max(-2,p[0]*.6+o.x*.4),.9,11.5);
   once_('end1',10.4,()=>say_('Home. Just get home.'));
   if(t>11.9)el('fade').style.opacity=1;
