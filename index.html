@@ -647,6 +647,8 @@ function goal(q,p){
   const yd=a=>a.z>31.1&&a.x>60;
   if(yd(p)&&!yd(q))return Math.abs(q.x-84.4)<.8?{x:84.4,z:34}:{x:84.4,z:30};
   if(yd(q))return yd(p)?p:{x:84.4,z:29.5};
+  /* round the end of the quarantine gate */
+  if(gateShut&&(q.x-48)*(p.x-48)<0&&q.z>=-.2&&p.z>=-.2&&q.z<31&&p.z<31&&(q.z>6.8||p.z>6.8))return Math.abs(q.z-4.5)<1.5?{x:p.x,z:4.5}:{x:q.x<48?46.8:49.2,z:4.5};
   /* in and out of Nite Terrace through its mouth */
   const tq=q.z>31.1&&q.x<60,tp=p.z>31.1&&p.x<60;
   if(tq!==tp&&!behind(q.x,q.z)&&!behind(p.x,p.z))return tq?{x:47,z:29.5}:{x:47,z:Math.abs(q.x-47)<4.5?34:29.5};
@@ -1919,6 +1921,7 @@ function holdWeapon(){
   reach(m>0?armR:armL,fore,new THREE.Vector3(.8*m,-1,0));
 }
 /* solid things: x, z, radius */
+let gateShut=true;
 const solids=[[43.9,37,.15],[50.1,46,.15],[43.9,55,.15],[50.1,63,.15],[45.3,40.3,1.05],[45.3,42,1.05],[45.3,43.7,1.05],[48.7,55.3,1.05],[48.7,57,1.05],[48.7,58.7,1.05],[34.7,4.4,.12],[-48,-14.4,.3],[-21.5,30.6,.75],[-20.5,30.6,.75],[-13.4,30.4,.35],[-11.6,31.3,.38],[-31.5,22.6,1.1],[-30,22.6,1.1],[-28.5,22.6,1.1],[1.2,22.6,1.1],[3,22.6,1.1],[4.8,22.6,1.1],[8,5.2,.6],[-12.2,5.6,.4],[-8.2,6.5,.15],[-3.8,6.5,.15],[-8.2,25.5,.15],[-3.8,25.5,.15],[-24.4,.1,.4],[-23.5,.2,.4],[14.6,-.15,.4],[-8.4,-.1,.4],[23.2,.5,.4],[10.6,23.3,1.1],[12.4,23.1,1.1],[14.2,22.9,1.1],[22.5,22.2,1.1],[24.2,22.7,1.1],[25.9,23.3,1.1],[14.2,27.9,.8],[16.4,27.6,.8],[21.6,27.7,.8],[27,29.6,.2],[11.6,31.2,.4],[12.8,31.2,.4],[22.6,31.3,.35],[25.1,31.6,.4],[14.3,31.6,.3],[15.7,31.6,.3],[16.3,31.2,.2],[19.7,31.2,.2],[10.6,28,.15],[14,28,.15],[22.5,28,.15],[26.8,28,.15],[6,-1,.7],[7.5,-.95,.7],[9,-1,.7],[-2.7,3.4,.65],[3.2,2,.45],[3.9,.6,.25],[7.4,-9,.8],[8.6,-9,.8],[-18.6,-9,.8],[-17.4,-9,.8],[-30,-5.9,.5],[1.8,-9.3,.6],[18,-9.2,.7],[25,-9.3,.45],[-20.7,13,1.1],[-19,13,1.1],[-17.3,13,1.1],
   ...[-34,-23,-10,11,26,36].map(x=>[x,6.4,.15]),[-21,-.2,.5],[-20,-.2,.5],[-25.6,-.2,.5],[14.8,-.2,.45],[23.2,-.2,.45],[-1.9,-.2,.7],[47.5,3.2,.25],[54.5,3.2,.25],[48.5,3.2,.5],[49.5,3.2,.5],[52.5,3.2,.5],[53.5,3.2,.5],[50.2,5.1,1],[51.6,5.1,1],[53,5.1,1],[54.4,5.1,1],[42.4,-.2,.5],[46.7,-.35,.3],[47.3,-.55,.3],[58.6,-.4,.7],[56.6,5.4,.3],[41.9,5.6,.15],[54.9,4.1,.3],[-56,-12,2.15],[-62,-10,.9],[-60.2,-10,.6],[-50,-3,.5],[-61.5,-6.6,1.2],[-47,-6.8,.4],[-52.5,-9.5,.2],[-48.5,-9.5,.2],[-59.5,-7.4,.8],[-52.5,-4,.8],[-60,-12.5,.8],[-54,-3.8,.15],[-58,-9.4,.15],[-46,-11,.15],[-67,-8,.15],[-53.8,-1,.28],[-59.5,-1,.9],[-52.4,-1,.9],[-57.6,.5,.25],[-54.4,.5,.25],[29,.9,.1],[33,.9,.1],[29,2.3,.1],[33,2.3,.1],[30,1.2,.35],[31,1.2,.35],[32,1.2,.35]];
 solids.forEach(o=>{if(o[0]>=10&&o[0]<=27.5&&o[1]>=22&&o[1]<32)o[0]+=56;});
@@ -2171,6 +2174,7 @@ function objective(){
 }
 function showObjective(){const t=objective(),o=el('obj');if(o.textContent!==t){o.textContent=t;o.style.whiteSpace='pre-line';el('msg').style.top=(66+14*t.split('\n').length)+'px';}}
 function got1(msg){beep(880,.14,.2);say(msg);save();}
+let gateSeen=false;
 function quest(dt,t){
   if(!Q.done)Q.time+=dt;
   if(ward){wardQuest(t);showObjective();return;}
@@ -2178,6 +2182,7 @@ function quest(dt,t){
   keyItem.g.visible=tokenItem.g.visible=false;meterBox.a.visible=callBox.a.visible=false;
   arms.forEach(w=>{if(w.i===1)w.g.visible=false;});   /* the shotgun lives in the police armoury */
   if(indoors){showObjective();return;}
+  if(gateShut&&!gateSeen&&Math.abs(player.position.x-48)<8&&player.position.z>=-.2&&player.position.z<31){gateSeen=true;say('A quarantine gate blocks the road. Go round the end on the pavement. A car could smash straight through it...');}
   const p=player.position;
   if(near(33.4,2.1,1.4))once('call','The call box is dead. No buses are coming.');
   else if(near(74,31,2.2))once('front','Barricaded from inside. There must be another way in.');
@@ -2192,7 +2197,7 @@ function cancelBus(){countdown=0;busT=-1;told='';parkBus(false);placeBus(null);}
 el('stay').onclick=()=>{say('Take a look around while you can.');setMode('play');};
 el('again').onclick=()=>{wiping=true;try{localStorage.removeItem(SAVE);}catch(e){}location.reload();};
 questSave=()=>Object.assign({},Q,{time:Math.round(Q.time)});
-questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);if(Q.done&&!Q.drove)Q.done=0;   /* older saves carry on to the station, or get to watch the escape */parkCar(!Q.done);dress(!!(Q.ward||Q.dressed));showObjective();};
+questLoad=d=>{Object.keys(Q).forEach(k=>Q[k]=+d[k]||0);if(Q.done&&!Q.drove)Q.done=0;   /* older saves carry on to the station, or get to watch the escape */parkCar(!Q.done);setGate(!!Q.drove);dress(!!(Q.ward||Q.dressed));showObjective();};
 showObjective();
 
 /* ---------- chapter one: Ward 12 ---------- */
@@ -2743,12 +2748,13 @@ function updateWard(t,dt){
 }
 
 /* ---------- the escape: engine, gate, drift, one very unlucky zombie ---------- */
+const HIT=[25.4,12.75],CAR_TAIL=2.65;
 const CAR_SOLIDS=solids.filter(o=>o[1]>22&&o[1]<24&&o[0]>66&&o[0]<71);
 function parkCar(on){
   CAR_SOLIDS.forEach(o=>{const i=solids.indexOf(o);if(on&&i<0)solids.push(o);if(!on&&i>=0)solids.splice(i,1);});
   [getaway,getawayGhost].forEach(g=>{g.visible=on;g.position.set(68.4,-.2,23.1);g.rotation.set(0,.12,0);});
 }
-/* gate across the road, only there for the film */
+/* quarantine gate across the road: you walk round it on the way out, and drive through it on the way back */
 const gateProp=new THREE.Group();scene.add(gateProp);
 const gateHalves=[];
 {
@@ -2758,10 +2764,22 @@ const stripes=lit({color:0xffffff,emissive:0x201008,map:tex(64,8,g=>{for(let x=0
 [[11,1],[21,-1]].forEach(h=>{const g=new THREE.Group();g.position.set(48,0,h[0]);gateProp.add(g);
   const L=5*h[1];box(.14,2.6,.14,post,0,1.3,0,g);box(.14,2.6,.14,post,0,1.3,L,g);[.3,2.5].forEach(y=>box(.1,.1,5,post,0,y,L/2,g));
   const m=plane(5,2.1,mesh_,0,1.4,L/2,g);m.rotation.y=Math.PI/2;box(.16,.32,5,stripes,0,1.1,L/2,g);
-  const w=plane(2.2,.85,warn,.12,1.8,L*.62,g);w.rotation.y=Math.PI/2;gateHalves.push({g,side:-h[1],z:h[0]});});
+  const w=plane(2.2,.85,warn,.12,1.8,L*.62,g);w.rotation.y=Math.PI/2;plane(2.2,.85,warn,-.12,1.8,L*.62,g).rotation.y=-Math.PI/2;
+  [0,L].forEach(z=>box(.24,.2,.24,glow({color:0xffb020}),0,2.72,z,g));gateHalves.push({g,side:-h[1],z:h[0]});});
 [8,9.5,22.5,24,25.5,27,28.5,30].forEach(z=>{box(.9,1,1.3,lit({color:0xb8b4a8,emissive:0x12100c}),48,.5,z,gateProp);box(.95,.16,1.34,stripes,48,.82,z,gateProp);});
+const arrow=plane(1.5,.8,glow({color:0xd8d8d8,map:tex(96,48,g=>{box2(g,'#f2f2ee',0,0,96,48);box2(g,'#17132c',3,3,90,42);text(g,'ON FOOT',48,15,15,'#f4f4ea',84);text(g,'THIS WAY  >',48,33,13,'#ffe14a',84);})}),47.4,1.35,8.1);arrow.rotation.y=-Math.PI/2;gateProp.add(arrow);
 }
-gateProp.visible=false;
+const gateGhost=gateProp.clone();mirror.add(gateGhost);
+const syncGate=()=>gateHalves.forEach(h=>{const m=gateGhost.children[gateProp.children.indexOf(h.g)];m.position.copy(h.g.position);m.rotation.copy(h.g.rotation);});
+/* blocks always stop you; the gate itself only until the car has been through it */
+const gateSolids=[];
+for(let z=7.9;z<=31;z+=.7){const o=[48,z,.45];solids.push(o);if(z>11.3&&z<20.7)gateSolids.push(o);}
+function setGate(broken){
+  gateShut=!broken;
+  gateSolids.forEach(o=>{const i=solids.indexOf(o);if(!broken&&i<0)solids.push(o);if(broken&&i>=0)solids.splice(i,1);});
+  gateHalves.forEach(h=>{h.g.position.set(broken?44.5:48,0,h.z+(broken?h.side*2.2:0));h.g.rotation.set(0,broken?h.side*1.9:0,broken?-1.45:0);});
+  syncGate();
+}
 const planks=Array.from({length:16},()=>{const m=box(.12,.1,.7,lit({color:pick([0xd8261c,0xf2f2ee,0x8b90a8]),emissive:0x141010}),0,0,0);m.visible=false;return m;});
 const smoke=Array.from({length:34},()=>{const m=mesh(new THREE.IcosahedronGeometry(.35,0),glow({color:0xc8ccdc,transparent:true,opacity:0,depthWrite:false}),0,0,0);m.visible=false;return m;});
 const marks=Array.from({length:60},()=>{const m=mesh(new THREE.PlaneGeometry(.55,.22),glow({color:0x05040a,transparent:true,opacity:.8,depthWrite:false}),0,0,0);m.rotation.x=-Math.PI/2;m.visible=false;return m;});
@@ -2801,11 +2819,10 @@ function startEscape(){
   parkCar(true);CAR_SOLIDS.forEach(o=>{const i=solids.indexOf(o);if(i>=0)solids.splice(i,1);});
   cine={t:0,done:{},smoke:0,mark:0,puff:0,fov:cam.fov,px:getaway.position.x,pz:getaway.position.z};
   document.body.classList.add('menu');cineUi.style.display='block';el('cineSay').textContent='';
-  player.visible=false;ghost.visible=false;gateProp.visible=true;
-  gateHalves.forEach(h=>{h.g.position.set(48,0,h.z);h.g.rotation.set(0,0,0);});
+  player.visible=false;ghost.visible=false;setGate(false);
   [...planks,...smoke,...marks].forEach(m=>m.visible=false);
   zombies.forEach(z=>{z.alive=false;z.g.visible=false;z.wait=9;});splats.forEach(m=>m.visible=false);
-  actor(zombies[0],24.4,12.4,Math.PI/2);actor(zombies[1],74,19,0);actor(zombies[2],63,28,2.4);actor(zombies[3],75,26,-2.2);
+  actor(zombies[0],HIT[0],HIT[1],Math.PI/2);actor(zombies[1],74,19,0);actor(zombies[2],63,28,2.4);actor(zombies[3],75,26,-2.2);
   cam.fov=70;cam.updateProjectionMatrix();motorStart();
 }
 function cineStep(dt){
@@ -2835,14 +2852,15 @@ function cineStep(dt){
   once_('gate',5.12,()=>{say_('');if(ac){thud(2400,.7,.7);thud(300,.9,.8);}beep(1300,.08,.2);
     planks.forEach((m,i)=>{m.visible=true;m.position.set(48,.5+Math.random()*2,13+Math.random()*6);m.userData.v=[-4-Math.random()*9,2+Math.random()*5,(Math.random()-.5)*9];});c.hit=t;});
   if(c.hit){const k=t-c.hit;
-    gateHalves.forEach(h=>{h.g.position.set(48-Math.min(3.5,k*7),Math.max(0,Math.sin(Math.min(1,k*1.2)*Math.PI))*.9,h.z+h.side*Math.min(2.2,k*3.5));h.g.rotation.y=h.side*Math.min(1.9,k*4.2);h.g.rotation.z=-Math.min(1.2,k*1.6);});
+    gateHalves.forEach(h=>{h.g.position.set(48-Math.min(3.5,k*7),Math.max(0,Math.sin(Math.min(1,k*1.2)*Math.PI))*.9,h.z+h.side*Math.min(2.2,k*3.5));h.g.rotation.y=h.side*Math.min(1.9,k*4.2);h.g.rotation.z=-Math.min(1.45,k*1.6);});syncGate();
     planks.forEach(m=>{const v=m.userData.v;if(m.position.y<=.06&&v[1]<0)return;m.position.x+=v[0]*dt;m.position.y=Math.max(.06,m.position.y+v[1]*dt);m.position.z+=v[2]*dt;v[1]-=13*dt;m.rotation.x+=dt*9;m.rotation.z+=dt*7;});}
   /* the unlucky one: stands in the road, turns, and flies */
   const z=zombies[0],o=z.g.position;
-  if(t<7.95){z.g.rotation.y=Math.PI/2;z.neck.rotation.set(0,0,.3+Math.sin(t*3)*.1);z.arms.forEach((a,i)=>a[0].rotation.x=-1.2-ease(t,6.6,7.8)*.5+Math.sin(t*4+i)*.1);}
-  once_('bang',7.95,()=>{say_('');if(ac){thud(180,.8,1);thud(900,.25,.5);}groan(.6);c.fly=t;splat(o.x,o.z,1.1);});
+  if(!c.done.bang){z.g.rotation.y=Math.PI/2;z.neck.rotation.set(0,0,.3+Math.sin(t*3)*.1);z.arms.forEach((a,i)=>a[0].rotation.x=-1.2-ease(t,6.6,7.8)*.5+Math.sin(t*4+i)*.1);}
+  const rear=(o.x-p[0])*Math.cos(head)-(o.z-p[1])*Math.sin(head),side=(o.x-p[0])*Math.sin(head)+(o.z-p[1])*Math.cos(head);
+  if(!c.done.bang&&t>7.3&&((rear<CAR_TAIL+.25&&Math.abs(side)<1.55)||t>8))once_('bang',0,()=>{c.hitAt=t;say_('');if(ac){thud(180,.8,1);thud(900,.25,.5);}groan(.6);c.fly=t;splat(o.x,o.z,1.1);});
   if(c.fly){const k=t-c.fly,air=Math.min(k,1.05);
-    o.x=24.4-air*5.2;o.z=12.4-air*3.3;o.y=Math.max(0,air*5.6-air*air*5.3);
+    o.x=HIT[0]-air*5.6;o.z=HIT[1]-air*3.8;o.y=Math.max(0,air*5.6-air*air*5.3);
     z.body.rotation.x=-Math.min(1.55,k*5)-Math.sin(Math.min(1,k/1.05)*Math.PI)*1.3;z.body.rotation.z=Math.sin(Math.min(1,k/1.05)*Math.PI)*.8;z.body.position.y=.15;
     z.arms.forEach((a,i)=>{a[0].rotation.x=-2.6+i*.9;a[0].rotation.z=(i?1:-1)*.8;});z.legs.forEach((l,i)=>l[0].rotation.x=(i?-.9:.6));
     once_('land',c.fly+1.05,()=>{if(ac)thud(140,.5,.7);splat(o.x,o.z,1.6);});}
@@ -2867,7 +2885,7 @@ function cineStep(dt){
 function endEscape(){
   if(!cine)return;
   motorStop();cam.fov=cine.fov;cam.updateProjectionMatrix();cine=null;
-  cineUi.style.display='none';el('fade').style.opacity=0;player.visible=true;ghost.visible=true;gateProp.visible=false;
+  cineUi.style.display='none';el('fade').style.opacity=0;player.visible=true;ghost.visible=true;setGate(true);
   [...planks,...smoke,...marks].forEach(m=>m.visible=false);splats.forEach(m=>m.visible=false);
   zombies.forEach((z,k)=>{z.alive=false;z.g.visible=false;z.wait=8+k*4;});
   Q.done=1;Q.drove=1;parkCar(false);player.position.set(68.4,0,25);camX=68.4;camZ=25;yaw=0;pitch=0;
