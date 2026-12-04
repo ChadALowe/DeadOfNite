@@ -50,3 +50,7 @@ then call the bus and survive until it arrives. Progress is saved in your browse
 ## Testing
 
 **SKIP TO…** on the start screen jumps to any part of the story. It replaces your save.
+
+## PC controls
+
+WASD or arrows walk, SHIFT runs. Click to grab the mouse and look; click fires. Right click draws or holsters, scroll or 1 2 3 changes weapon, R reloads, V swaps shoulder, ESC or P pauses.
