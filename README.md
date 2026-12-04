@@ -38,14 +38,12 @@ Chapter two (in progress):
 2. **Inside**: the key book, a man in a cell, Sergeant Doyle's note with the armoury code, then the shotgun and car keys.
 3. **The alarm** goes off. Fight your way to police car WM13.
 4. **The escape**: engine start, through the quarantine gate, a drift and one very unlucky zombie (SKIP and WATCH AGAIN included).
-5. *Coming next*: the dual carriageway, your neighbourhood and the pub.
+5. **The dual carriageway**: swipe (or A / D) to change lane and dodge wrecks and rubble. You can plough through zombies, but they damage the car. Wreck it and you try again.
+6. *Coming next*: your neighbourhood and the pub.
 
 NEW GAME starts from the hospital.
 
-## Getting out
-
-Check the Bus 52 stop, find the fuse box key, take a fuse from the box in the back alley, find a bus token,
-then call the bus and survive until it arrives. Progress is saved in your browser.
+Progress is saved in your browser.
 
 ## Testing
 
