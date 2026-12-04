@@ -2995,7 +2995,7 @@ for(let k=0;k<3;k++)addHazard('barrier',g=>{box(2.5,.5,.16,stripe,0,.95,0,g);box
 /* the dead, walking the carriageway */
 const roadkill=[];
 for(let k=0;k<12;k++){const z=makeZombie(k%6);scene.remove(z.g);z.g.scale.setScalar(z.sh.h*1.22);
-  addHazard('zombie',g=>{g.add(z.g);z.g.visible=true;z.torso.rotation.x=.2;z.arms.forEach((a,i)=>a[0].rotation.x=-1.3-(i?.2:0));return {z};},.4,.5,5);}
+  addHazard('zombie',g=>{g.add(z.g);z.g.visible=true;z.torso.rotation.x=.2;z.arms.forEach((a,i)=>a[0].rotation.x=-1.3-(i?.2:0));return {z};},.4,.5,4);}
 /* blood on the road, smoke and fire off the bonnet, sparks */
 const roadBlood=Array.from({length:14},()=>{const m=mesh(new THREE.CircleGeometry(1,9),glow({color:0x6a060c,transparent:true,opacity:.8,depthWrite:false}),0,.03,0,dual);m.rotation.x=-Math.PI/2;m.visible=false;return m;});
 const puffs=Array.from({length:30},()=>{const m=mesh(new THREE.IcosahedronGeometry(.3,0),glow({color:0x9a9cb0,transparent:true,opacity:0,depthWrite:false}),0,0,0,dual);m.visible=false;return m;});
@@ -3021,13 +3021,13 @@ function startDrive(){
   letGo();cancelBus();if(!ac)audio();
   hazards.forEach(h=>{h.on=false;h.g.visible=false;if(h.ghost)h.ghost.visible=false;});
   [...roadBlood,...puffs,...chips,...signs.map(s=>s[1])].forEach(m=>m.visible=false);
-  D={lane:1,x:0,dist:0,speed:8,hp:100,next:55,row:0,kills:0,shake:0,t:0,sayFor:0,dead:0,end:0,smoke:0,puff:0,chip:0,gore:0,told:{}};
+  D={lane:1,x:0,vx:0,dist:0,speed:8,hp:100,next:55,row:0,kills:0,shake:0,t:0,sayFor:0,dead:0,end:0,smoke:0,puff:0,chip:0,gore:0,told:{}};
   driving=true;document.body.classList.add('driving');el('dDead').style.display='none';el('fade').style.opacity=0;el('hurt').style.opacity=0;
   dSay((pc?'A / D or ← → to change lane':'SWIPE left or right to change lane')+'\nDodge the wrecks.\nZombies damage the car.',4.5);
   motorStart();
 }
 function stopDrive(){driving=false;document.body.classList.remove('driving');motorStop();el('hurt').style.opacity=0;el('fade').style.opacity=0;}
-function steer(d){if(!driving||mode!=='play'||D.dead||D.end)return;const n=Math.max(0,Math.min(2,D.lane+d));if(n!==D.lane){D.lane=n;if(ac)thud(1600,.12,.12);}}
+function steer(d){if(!driving||mode!=='play'||D.dead||D.end)return;const n=Math.max(0,Math.min(2,D.lane+d));if(n!==D.lane){D.lane=n;if(ac)thud(500,.18,.07);}}
 {let from=null;
 V.addEventListener('pointerdown',e=>{if(driving)from={id:e.pointerId,x:e.clientX};});
 V.addEventListener('pointermove',e=>{if(!driving||!from||e.pointerId!==from.id)return;const dx=e.clientX-from.x;if(Math.abs(dx)>28){steer(Math.sign(dx));from={id:null,x:0};}});
@@ -3071,23 +3071,25 @@ function driveStep(dt){
   else{const top=21+9*Math.min(1,d.dist/LENGTH);d.speed+=Math.min(top-d.speed,9*dt);}
   const move=d.speed*dt;if(!d.dead)d.dist+=move;
   /* your car */
-  const tx=d.end?LANES[0]-Math.max(0,d.end-1)*3.2:LANES[d.lane],was=d.x;d.x+=(tx-d.x)*Math.min(1,dt*(d.end?2:11));
-  const slide=(d.x-was)/Math.max(.001,dt);
-  ride.position.set(d.x,Math.abs(Math.sin(d.t*31))*.012*Math.min(1,d.speed/10),0);ride.rotation.set(0,-slide*.022+(d.dead?Math.min(.7,d.dead*.5):0),slide*.008);
+  const tx=d.end?LANES[0]-Math.max(0,d.end-1)*3.2:LANES[d.lane],stiff=d.end?8:70;
+  /* a sprung glide: it eases out of one lane and settles into the next */
+  d.vx+=((tx-d.x)*stiff-d.vx*2*Math.sqrt(stiff))*dt;d.x+=d.vx*dt;
+  const slide=d.vx,lean=Math.max(-.11,Math.min(.11,slide*.011));
+  ride.position.set(d.x,Math.abs(Math.sin(d.t*31))*.012*Math.min(1,d.speed/10),0);ride.rotation.set(0,-lean+(d.dead?Math.min(.7,d.dead*.5):0),lean*.25);
   sync(ride,rideGhost);rideGhost.position.y=ride.position.y;
   const on=Math.floor(d.t*6)%2;bar_.forEach((m,i)=>m.material.color.setHex(i===on?0x4a9aff:0x10204a));blue_.intensity=on?1.6:.5;blue_.position.x=d.x;lamp_.position.x=d.x;
-  if(motor){motor.o.frequency.value=40+d.speed*5.2;motor.g.gain.value=d.dead?0:.11;motor.sg.gain.value=Math.abs(slide)>9?.07:0;}
+  if(motor){motor.o.frequency.value=40+d.speed*5.2;motor.g.gain.value=d.dead?0:.11;motor.sg.gain.value=0;}
   /* the road goes by */
   asphalt.offset.y=(asphalt.offset.y+move/TILE)%1;verge.offset.y=(verge.offset.y+move/TILE)%1;
   props.forEach(g=>{g.position.z+=move;if(g.position.z>FAR+SPAN)g.position.z-=SPAN;});
   signs.forEach(s=>{const z=-(s[0]-d.dist);s[1].visible=z>-130&&z<14;s[1].position.z=z;});
-  if(!d.dead&&!d.end&&d.dist>d.next&&d.dist<LENGTH-130){d.next=d.dist+Math.max(21,29-d.dist/LENGTH*8)+Math.random()*7;spawnRow();}
+  if(!d.dead&&!d.end&&d.dist>d.next&&d.dist<LENGTH-130){d.next=d.dist+Math.max(24,32-d.dist/LENGTH*8)+Math.random()*7;spawnRow();}
   hazards.forEach(h=>{if(!h.on)return;const p=h.g.position;
     if(h.v){p.x+=h.v[0]*dt;p.y+=h.v[1]*dt;p.z+=(h.v[2]+d.speed*.35)*dt;h.v[1]-=14*dt;h.g.rotation.z-=h.v[3]*dt*(h.kind==='zombie'?1:.35);if(h.kind==='zombie')h.g.rotation.x-=7*dt;
       if(p.y<-3||Math.abs(p.x)>30)h.on=false;if(h.kind!=='zombie'&&p.y<0){p.y=0;h.v[1]=0;h.v[0]*=.9;p.z+=move*.65;if(p.z>20)h.on=false;}}
     else{p.z+=move;
       if(h.z){const s=Math.sin(d.t*6+p.x*3);p.z+=dt*.8;h.z.legs[0][0].rotation.x=-s*.45;h.z.legs[1][0].rotation.x=s*.35;h.z.arms.forEach((a,i)=>a[0].rotation.x=-1.35+Math.sin(d.t*4+i*2)*.18);h.z.torso.rotation.z=s*.06;}
-      if(!h.hit&&!d.dead&&!d.end&&Math.abs(p.x-d.x)<1.05+h.hw*.75&&p.z+h.hl>-2.6&&p.z-h.hl<2.4)smash(h);
+      if(!h.hit&&!d.dead&&!d.end&&Math.abs(p.x-d.x)<.95+h.hw*.75&&p.z+h.hl>-2.6&&p.z-h.hl<2.4)smash(h);
       if(p.z>18)h.on=false;}
     h.g.children.forEach(m=>{if(m.userData.flame){m.scale.set(1,.8+Math.random()*.5,1);}});
     h.g.visible=h.on;if(h.ghost){h.ghost.visible=h.on;h.ghost.position.copy(p);h.ghost.rotation.copy(h.g.rotation);}});
