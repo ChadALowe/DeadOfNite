@@ -46,3 +46,7 @@ NEW GAME starts from the hospital.
 
 Check the Bus 52 stop, find the fuse box key, take a fuse from the box in the back alley, find a bus token,
 then call the bus and survive until it arrives. Progress is saved in your browser.
+
+## Testing
+
+**SKIP TO…** on the start screen jumps to any part of the story. It replaces your save.
